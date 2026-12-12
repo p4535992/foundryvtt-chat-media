@@ -140,7 +140,7 @@ npm run-script build:db
 
 ## Issues
 
-Any issues, bugs, or feature requests are always welcome to be reported directly to the [Issue Tracker](https://github.com/p4535992/foundryvtt-chat-media/issues ), or using the [Bug Reporter Module](https://foundryvtt.com/packages/bug-reporter/).
+To report a bug or request a feature, visit the project’s [GitHub Issues page](https://github.com/p4535992/foundryvtt-chat-media/issues) and search for similar issues. If you don’t find a match, select **New issue**.
 
 ## License
 
