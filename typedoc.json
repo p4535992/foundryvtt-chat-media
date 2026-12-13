@@ -1,0 +1,17 @@
+{
+  "entryPoints": ["src", "utils", "vite.config.mjs"],
+  "entryPointStrategy": "expand",
+  "tsconfig": "jsconfig.typedoc.json",
+  "out": ".generated/reference",
+  "name": "Chat Media developer reference",
+  "readme": "README.md",
+  "githubPages": false,
+  "treatWarningsAsErrors": true,
+  "disableSources": true,
+  "validation": {
+    "notDocumented": true
+  },
+  "requiredToBeDocumented": ["Class", "Function", "Method", "Accessor"],
+  "excludeExternals": true,
+  "exclude": ["src/scripts/browser-image-compression/**"]
+}
