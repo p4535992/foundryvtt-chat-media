@@ -1,0 +1,49 @@
+{
+  "__MODULE_ID__": {
+    "uploadButtonTitle": "Enviar uma Imagem",
+    "unableToLoadImage": "Não foi possível enviar a imagem",
+    "uploadPermissions": "Você não tem privilégios de envio",
+    "uploadLocation": "Local do Envio",
+    "uploadLocationHint": "Onde as imagens devem ser enviadas. Necessário reiniciar o mundo.",
+    "uploadButton": "Botão de Envio",
+    "uploadButtonHint": "Exibe o botão de envio. Necessário reiniciar o mundo.",
+    "videoAutoplay": "Reprodução Automática de Vídeo",
+    "videoAutoplayHint": "Reproduza vídeos automaticamente quando eles aparecerem no chat.",
+    "videoLoop": "Loop de Vídeo",
+    "videoLoopHint": "Mantenha os vídeos em loop continuamente.",
+    "videoMuted": "Vídeo Silenciado",
+    "videoMutedHint": "Por padrão, os vídeos iniciam com o som desativado.",
+    "videoControls": "Controles de Vídeo",
+    "videoControlsHint": "Mostra os controles do player de vídeo.",
+    "Settings": {
+      "ReportIssue": "Reportar um problema",
+      "Debug": {
+        "Name": "Ativar registro de depuração",
+        "Hint": "Grava mensagens adicionais do módulo no console deste navegador. A depuração global de hooks do Foundry não muda."
+      },
+      "Reset": {
+        "Name": "Restaurar padrões",
+        "Label": "Restaurar configurações padrão",
+        "Confirm": "Restaurar configurações",
+        "Cancel": "Cancelar",
+        "Prompt": "Restaurar as configurações visíveis deste módulo para os padrões? Configurações de mundo afetam todos. Configurações pessoais se aplicam ao seu usuário ou navegador. Salve outras edições pendentes antes de continuar."
+      }
+    },
+    "Application": {
+      "Title": "Configurações do módulo",
+      "Description": "Gerencie o diagnóstico deste módulo para o seu cliente atual.",
+      "DebugLabel": "Registro de depuração",
+      "Enabled": "Ativado",
+      "Disabled": "Desativado",
+      "EnableDebug": "Ativar registro de depuração",
+      "DisableDebug": "Desativar registro de depuração",
+      "Note": "Salvo para este cliente."
+    },
+    "Warnings": {
+      "LibWrapperFallback": "Este módulo está usando o fallback básico do libWrapper. Ative o módulo libWrapper para melhorar a compatibilidade com outros módulos."
+    },
+    "Errors": {
+      "Operation": "{operation} falhou. Consulte o console do navegador para mais detalhes."
+    }
+  }
+}

@@ -24,10 +24,11 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
-          node-version: "24"
+          node-version-file: .nvmrc
+          cache: npm
 
-      - name: Install dependencies
-        run: npm install --no-package-lock
+      - name: Install the locked dependencies
+        run: npm ci
 
       - name: Run project checks, including strict TypeDoc validation
         run: npm run check

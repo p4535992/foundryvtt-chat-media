@@ -1,15 +1,4 @@
 {
   "extends": "./jsconfig.json",
-  "compilerOptions": {
-    "target": "ES2022",
-    "module": "ESNext",
-    "moduleResolution": "Bundler",
-    "allowJs": true,
-    "checkJs": false,
-    "noEmit": true,
-    "skipLibCheck": true,
-    "types": []
-  },
-  "include": ["src/**/*.js", "utils/**/*.mjs", "vite.config.mjs"],
-  "exclude": ["src/scripts/browser-image-compression/**"]
+  "include": ["src/**/*.js", "build/**/*.js", "vite.config.js", "eslint.config.js"]
 }

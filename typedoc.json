@@ -1,17 +1,16 @@
 {
-  "entryPoints": ["src", "utils", "vite.config.mjs"],
+  "entryPoints": ["src", "build", "vite.config.js", "eslint.config.js"],
   "entryPointStrategy": "expand",
+  "exclude": ["**/browser-image-compression/**"],
   "tsconfig": "jsconfig.typedoc.json",
   "out": ".generated/reference",
-  "name": "Chat Media developer reference",
-  "readme": "README.md",
+  "name": "Module developer reference",
+  "readme": "wiki/api/api.md",
   "githubPages": false,
   "treatWarningsAsErrors": true,
   "disableSources": true,
   "validation": {
     "notDocumented": true
   },
-  "requiredToBeDocumented": ["Class", "Function", "Method", "Accessor"],
-  "excludeExternals": true,
-  "exclude": ["src/scripts/browser-image-compression/**"]
+  "requiredToBeDocumented": ["Class", "Function", "Method", "Accessor"]
 }

@@ -1,8 +1,30 @@
-const CONSTANTS = {
-    MODULE_NAME: "chat-media",
-    PATH: `modules/chat-media/`,
-};
+/**
+ * Define the package identity and namespaced localization keys.
+ * @module
+ */
 
-CONSTANTS.PATH = `modules/${CONSTANTS.MODULE_NAME}/`;
+/** Stable Foundry package identifier. */
+export const MODULE_ID = "chat-media";
+/** Display name used in application windows. */
+export const MODULE_TITLE = "Chat Media";
+/** Source version validated against the manifest. */
+export const MODULE_VERSION = "14.0.1";
+/** Base path for resources served by this module. */
+export const MODULE_PATH = `modules/${MODULE_ID}`;
 
-export default CONSTANTS;
+/**
+ * Read the installed version, falling back to the authored module version.
+ * @returns {string}
+ */
+export function getModuleVersion() {
+  return globalThis.game?.modules?.get(MODULE_ID)?.version ?? MODULE_VERSION;
+}
+
+/**
+ * Qualify a localization key with the module identifier.
+ * @param {string} key
+ * @returns {string}
+ */
+export function translationKey(key) {
+  return `${MODULE_ID}.${key}`;
+}

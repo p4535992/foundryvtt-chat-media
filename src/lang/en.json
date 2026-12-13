@@ -1,0 +1,49 @@
+{
+  "__MODULE_ID__": {
+    "uploadButtonTitle": "Upload an image",
+    "unableToLoadImage": "Unable to load image",
+    "uploadPermissions": "You don't have upload privileges",
+    "uploadLocation": "Upload location",
+    "uploadLocationHint": "[Will take effect after refresh] Where should the images be uploaded",
+    "uploadButton": "Upload button",
+    "uploadButtonHint": "[Will take effect after refresh] Display the upload button",
+    "videoAutoplay": "Video Autoplay",
+    "videoAutoplayHint": "Automatically play videos when they appear in chat",
+    "videoLoop": "Video Loop",
+    "videoLoopHint": "Loop videos continuously",
+    "videoMuted": "Video Muted",
+    "videoMutedHint": "Start videos muted by default",
+    "videoControls": "Video Controls",
+    "videoControlsHint": "Show video player controls",
+    "Settings": {
+      "ReportIssue": "Report an issue",
+      "Debug": {
+        "Name": "Enable debug logging",
+        "Hint": "Write additional module messages to this browser's console. Foundry's global hook debugging is unchanged."
+      },
+      "Reset": {
+        "Name": "Restore defaults",
+        "Label": "Reset settings to default",
+        "Confirm": "Reset settings",
+        "Cancel": "Cancel",
+        "Prompt": "Restore this module’s visible settings to their defaults? World settings affect everyone. Personal settings apply to your user or browser. Save other pending edits before continuing."
+      }
+    },
+    "Application": {
+      "Title": "Module settings",
+      "Description": "Manage this module's diagnostics for your current client.",
+      "DebugLabel": "Debug logging",
+      "Enabled": "Enabled",
+      "Disabled": "Disabled",
+      "EnableDebug": "Enable debug logging",
+      "DisableDebug": "Disable debug logging",
+      "Note": "Saved for this client."
+    },
+    "Warnings": {
+      "LibWrapperFallback": "This module is using its basic libWrapper fallback. Enable the libWrapper module to improve compatibility with other modules."
+    },
+    "Errors": {
+      "Operation": "{operation} failed. See the browser console for details."
+    }
+  }
+}

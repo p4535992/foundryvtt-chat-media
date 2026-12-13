@@ -16,138 +16,187 @@
 
 ### If you want to buy me a coffee [![alt-text](https://img.shields.io/badge/-Patreon-%23ff424d?style=for-the-badge)](https://www.patreon.com/p4535992)
 
-This module adds support for images and partially video in the chat: copy-paste, drag & drop, and links are automatically converted to images.
+## Summary
 
-This is a upgrade of the module [Chat Images](https://github.com/bmarian/chat-images)
+Chat Media adds image and video support to the chat log. Pasted files, dropped files, and image or video URLs are uploaded to the configured Foundry folder and rendered as chat media.
+
+The module is an upgrade of [Chat Images](https://github.com/bmarian/chat-images).
+
+## Features
+
+### Media commands
+
+Send a chat message with one of these commands to convert a URL into media:
+
+```text
+cimage <URL TO IMAGE>
+```
+
+```text
+cvideo <URL TO VIDEO>
+```
+
+### Upload from the chat sidebar
+
+The chat sidebar gains an upload button, a drag and drop area, and paste handling for image files. Images are optionally compressed in the browser before the upload.
+
+![usage](./wiki/example.gif)
+
+### Media popout
+
+Rendered media can be opened in a dedicated popout dialog, so images and videos can be inspected without leaving the chat.
+
+### Prerequisites
+
+`Upload New Files` permission, if a user doesn't have it, they will get an warning every time they try to upload an image
+
+![usage](./wiki/upload_permissions.png)
 
 ## Installation
 
 It's always easiest to install modules from the in game add-on browser.
 
 To install this module manually:
-1.  Inside the Foundry "Configuration and Setup" screen, click "Add-on Modules"
-2.  Click "Install Module"
-3.  In the "Manifest URL" field, paste the following url:
-`https://raw.githubusercontent.com/p4535992/foundryvtt-chat-media/master/src/module.json`
-4.  Click 'Install' and wait for installation to complete
-5.  Don't forget to enable the module in game using the "Manage Module" button
 
-# Features
+1. Inside the Foundry "Configuration and Setup" screen, click "Add-on Modules"
+2. Click "Install Module"
+3. In the "Manifest URL" field, paste the following url:
+   `https://raw.githubusercontent.com/p4535992/foundryvtt-chat-media/master/src/module.json`
+4. Click 'Install' and wait for installation to complete
+5. Don't forget to enable the module in game using the "Manage Module" button
 
-## Converting an url into an image
+## Source structure
 
-If you want to put a image on the chat just put
+```text
+src/
+  module.json                 Package metadata and module identity
+  module.js                   Styles and lifecycle entry point
+  lang/
+    en.json                   English strings under __MODULE_ID__
+    pt-BR.json                Portuguese (Brazil) strings under __MODULE_ID__
+  styles/
+    module.scss               Sass styles with injected $module-id
+  templates/
+    media-popout-dialog.hbs   Media popout dialog template
+    module-settings.hbs       Reusable settings template
+  assets/                     Module artwork and publisher media folders
+  scripts/
+    constants.js              Literal identity constants and derived paths
+    api.js                    ModuleApi class and readiness contract
+    module-registry.js        API attachment and guarded runtime socket alias
+    settings.js               Module settings registration and access
+    settings-reset.js         Settings reset helper
+    handlebars-helpers.js     Module-scoped Handlebars helper registry
+    logger.js                 Module-scoped diagnostics
+    types.js                  Shared JSDoc typedefs
+    wrappers.js               Optional libWrapper integration
+    socket/                   Native query service and optional socketlib proxy
+    hooks/                    init, setup, and ready registration
+    applications/
+      module-settings.js      ModuleSettingsApplication
+    chat-media/
+      settings.js             Media settings registration and access
+      hooks.js                Chat media hook registration
+      chat-log.js             Chat log integration
+      ui.js                   Chat sidebar UI integration
+      components/             ChatMessage, ChatResolver, ChatSidebar, Loader, UploadArea, UploadButton
+      processors/
+        FileProcessor.js      Paste, drop, upload, and compression pipeline
+      share-media/
+        MediaPopout.js        Media popout dialog
+      lib/
+        lib.js                Shared media helpers
+      utils/                  Utils and jQuery wrappers
+    lib/
+      libwrapper-shim.js      Attributed optional fallback
+    browser-image-compression/  Attributed third-party image compression bundle
 
-```
-cimage <URL TO IMAGE>
-```
-
-```
-cvideo <URL TO VIDEO>
-```
-
-## Upload image reference from local disk or with Drang and Drop (sadly only for images files)
-
-![usage](./wiki/example.gif)
-
-## Prerequisites
-
-`Upload New Files` permission, if a user doesn't have it, they will get an warning every time they try to upload an image
-
-![usage](./wiki/upload_permissions.png)
-
-# Build
-
-## Install all packages
-
-```bash
-npm install
-```
-
-### dev
-
-`dev` will let you develop you own code with hot reloading on the browser
-
-```bash
-npm run dev
-```
-
-### build
-
-`build` will build and set up a symlink between `dist` and your `dataPath`.
-
-```bash
-npm run build
-```
-
-### build:watch
-
-`build:watch` will build and watch for changes, rebuilding automatically.
-
-```bash
-npm run build:watch
-```
-
-### prettier-format
-
-`prettier-format` launch the prettier plugin based on the configuration [here](./.prettierrc)
-
-```bash
-npm run-script prettier-format
+build/                        Node.js development, build, and release scripts
+tests/                        Built-in Node test runner suites
+wiki/                         Configuration, development, runtime, and release guides
+.github/workflows/            Checks and explicit publication workflows
+CHANGELOG.md                  Dated version history
+foundryconfig.example.json    Portable local configuration example
+upstream.json                 Template file hashes and workflow action pins
+vite.config.js                JavaScript Vite configuration
 ```
 
-### lint
+`src/` contains the authored runtime and resources. The package declares `main: "module.js"`; Foundry loads the generated entry listed in `src/module.json.esmodules`.
 
-`lint` launch the eslint process based on the configuration [here](./.eslintrc.json)
+## Development commands
 
-```bash
-npm run-script lint
+Generate declarations from the annotated JavaScript sources with `npm run types`. Run `npm run types:check` to compile an example consumer and `npm run docs` to generate the searchable HTML API reference. Both checks run in `npm run check`. See [the development guide](wiki/development.md#types-and-api-documentation).
+
+| Command                                                           | Purpose                                                              |
+| ----------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `npm run dev`                                                     | Create one development build with source maps.                       |
+| `npm run watch`                                                   | Rebuild while source and copied resources change.                    |
+| `npm run hot`                                                     | Start Vite's local proxy to the running Foundry server.              |
+| `npm run stage`                                                   | Create a staging build.                                              |
+| `npm run build`                                                   | Create the production distribution.                                  |
+| `npm run clean`                                                   | Clean managed build output while protecting live compendium data.    |
+| `npm run link`                                                    | Link the built module into the configured Foundry Data directory.    |
+| `npm run foundry -- --version 14`                                 | Launch a configured Foundry installation.                            |
+| `npm run rename-module -- --help`                                 | Show the identity-change options.                                    |
+| `npm run lint`                                                    | Check JavaScript and JSON/source conventions.                        |
+| `npm run format:check`                                            | Check formatting without changing files.                             |
+| `npm run format`                                                  | Format project text files.                                           |
+| `npm test`                                                        | Run behavioral tests with Node's built-in test runner.               |
+| `npm run verify:package`                                          | Validate a built module and its manifest paths.                      |
+| `npm run check`                                                   | Run lint, formatting, types, docs, tests, build, and package checks. |
+| `npm run release:prepare -- --tag 14.0.1 --repository OWNER/REPO` | Prepare release assets for the given version.                        |
+| `npm run upstream:check`                                          | Compare approved upstream files against the recorded baseline.       |
+
+In hot mode, CSS can update without a page reload. JavaScript and other module resources use a full reload so lifecycle hooks and wrappers are not registered twice. Ordinary watch mode updates the output on disk; reload Foundry to load the rebuilt JavaScript.
+
+### Formatting
+
+The Prettier configuration uses a 120-character print width, four-space default indentation, and two spaces for JavaScript, JSON, and YAML. Parser overrides cover stylesheets, HTML, and Handlebars, and the file patterns include `.yaml`, `.mjs`, and `.cjs`.
+
+EditorConfig uses the same indentation rules. Generated output, the npm lockfile, local configuration, and the attributed libWrapper fallback are excluded from formatting. Markdown documentation, including the changelog, is checked. Run `npm run format` before `npm run check` when you change project files.
+
+### Changelog
+
+Maintain [CHANGELOG.md](CHANGELOG.md) for module users. Record meaningful changes grouped into `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, or `Security` as needed. Explain the user-visible result and include migration instructions when a change requires action.
+
+Keep `src/module.json`, `package.json`, and `MODULE_VERSION` in `src/scripts/constants.js` synchronized for regular development. Before publishing, move the applicable changes into a dated heading for the release version you intend to enter, such as `## [14.0.1] - 2026-12-13`. Keep the newest version first. The release tag must match that changelog entry, but it does not have to match the source metadata versions. A prerelease such as `14.0.1-beta.1` needs its own dated entry.
+
+## Distribution and release assets
+
+A build produces the complete module beneath its ID:
+
+```text
+dist/
+  chat-media/
+    module.json
+    module.js
+    styles/
+      module.css
+    lang/
+    templates/
+    assets/
+    wiki/
+    LICENSE
+    README.md
+    CHANGELOG.md
 ```
 
-### lint:fix
+Source code, local configuration, build tools, and development dependencies are not part of the installable package. See [releasing](wiki/releasing.md) for the release preparation and publication steps.
 
-`lint:fix` launch the eslint process with the fix argument
+## Tracking template updates
 
-```bash
-npm run-script lint:fix
-```
-
-### build:json
-
-`build:json` unpack LevelDB pack on `src/packs` to the json db sources in `src/packs/_source`very useful for backup your items and manually fix some hard issue with some text editor
-
-```bash
-npm run-script build:json
-```
-
-### build:clean
-
-`build:clean` clean packs json sources in `src/packs/_source`. NOTE: usually this command is launched after the command `build:json` and after make some modifications on the json source files with some text editor, but before the `build:db`
-
-```bash
-npm run-script build:clean
-```
-
-### build:db
-
-`build:db` packs the json db sources in `src/packs/_source` to LevelDB pack on `src/packs` with the new jsons. NOTE: usually this command is launched after the command `build:json` and after make some modifications on the json source files with some text editor
-
-```bash
-npm run-script build:db
-```
-
-## [Changelog](./CHANGELOG.md)
+The module follows the [Foundry VTT module template](https://github.com/p4535992/foundryvtt-module-template). Run `npm run upstream:check` to compare the approved shared files against the recorded baseline, and read [upstream](wiki/upstream.md) before merging template changes.
 
 ## Issues
 
-To report a bug or request a feature, visit the project’s [GitHub Issues page](https://github.com/p4535992/foundryvtt-chat-media/issues) and search for similar issues. If you don’t find a match, select **New issue**.
+To report a bug or request a feature, visit the project's [GitHub Issues page](https://github.com/p4535992/foundryvtt-chat-media/issues) and search for similar issues. If you don't find a match, select **New issue**.
 
 ## License
 
 - **Project license.** [MIT License](LICENSE).
-- **libWrapper shim (upstream reference).** If you add the compatibility shim, retain Rui Pinheiro’s [MIT copyright and permission notice](https://github.com/ruipin/fvtt-lib-wrapper/blob/master/shim/LICENSE).
+- **libWrapper shim (upstream reference).** If you add the compatibility shim, retain Rui Pinheiro's [MIT copyright and permission notice](https://github.com/ruipin/fvtt-lib-wrapper/blob/master/shim/LICENSE).
 - **Separately installed libWrapper module.** [libWrapper](https://github.com/ruipin/fvtt-lib-wrapper) uses the [GNU Lesser General Public License, version 3](https://github.com/ruipin/fvtt-lib-wrapper/blob/master/LICENSE).
-- **Foundry Virtual Tabletop.** The platform’s [End User License Agreement](https://foundryvtt.com/article/license/) includes the Limited License for Package Development.
+- **Foundry Virtual Tabletop.** The platform's [End User License Agreement](https://foundryvtt.com/article/license/) includes the Limited License for Package Development.
 
 See **[Third-party notices](THIRD_PARTY_NOTICES.md)** for the upstream license references.
 
