@@ -8,6 +8,7 @@ import test from "node:test";
 import { ChatResolver } from "../src/scripts/chat-media/components/chat-resolver.js";
 import { initChatMessage } from "../src/scripts/chat-media/components/chat-message.js";
 import { getVideoType, isVideo } from "../src/scripts/chat-media/media-helper.js";
+import { createUploadFolder } from "../src/scripts/chat-media/settings.js";
 import {
   getImageQueue,
   processDropAndPasteImages,
@@ -455,6 +456,69 @@ test("upload permission checks follow the Foundry role list and warn once", (t) 
   assert.equal(warnings.length, 2);
 
   assert.equal(i18n("uploadPermissions"), `${MODULE_ID}.uploadPermissions`);
+});
+
+test("the upload folder is only created by a client allowed to upload", async (t) => {
+  installFoundry({ permissions: [1, 2], settings: { uploadLocation: "uploaded-chat-media" } });
+  t.after(clearFoundry);
+  const calls = { browse: 0, create: 0 };
+  globalThis.foundry = {
+    applications: {
+      apps: {
+        FilePicker: {
+          implementation: {
+            async browse() {
+              calls.browse += 1;
+              return { target: "." };
+            },
+            async createDirectory() {
+              calls.create += 1;
+            },
+          },
+        },
+      },
+    },
+  };
+
+  globalThis.game.user.role = 3;
+  await createUploadFolder();
+  assert.deepEqual(calls, { browse: 0, create: 0 });
+
+  globalThis.game.user.role = 1;
+  await createUploadFolder();
+  assert.deepEqual(calls, { browse: 1, create: 1 });
+});
+
+test("a failing upload folder creation is logged instead of breaking the ready hook", async (t) => {
+  installFoundry({ permissions: [1, 2], settings: { uploadLocation: "uploaded-chat-media" } });
+  t.after(clearFoundry);
+  const warnings = [];
+  const originalWarn = console.warn;
+  console.warn = (...values) => warnings.push(values.join(" "));
+  t.after(() => {
+    console.warn = originalWarn;
+  });
+  const denied = new Error("You do not have permission to browse the host file system!");
+  globalThis.foundry = {
+    applications: {
+      apps: {
+        FilePicker: {
+          implementation: {
+            async browse() {
+              throw denied;
+            },
+            async createDirectory() {
+              throw denied;
+            },
+          },
+        },
+      },
+    },
+  };
+
+  await createUploadFolder();
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /upload folder could not be created/u);
 });
 
 test("file extensions are read and replaced case-insensitively", () => {

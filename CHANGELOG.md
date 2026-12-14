@@ -24,6 +24,10 @@
 - Renamed the shared media helpers from `src/scripts/chat-media/lib/lib.js` to `src/scripts/chat-media/media-helper.js` and updated every importer.
 - Moved `mediabunny` and `@jsquash/webp` to `devDependencies`, because only the vendoring script reads the installed packages.
 
+### Fixed
+
+- Fixed the player client failing its `ready` initialization when the upload folder was missing: `createUploadFolder` now skips clients without the upload permission and logs a failed folder creation instead of throwing from the ready hook.
+
 ### Removed
 
 - Removed the vendored `src/scripts/browser-image-compression/` bundle together with its ESLint, Prettier, TypeScript and TypeDoc exclusions.

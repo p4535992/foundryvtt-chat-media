@@ -4,26 +4,35 @@
  */
 
 import { MODULE_ID, translationKey } from "../constants.js";
-import { ORIGIN_FOLDER } from "./utils/utils.js";
+import { logger } from "../logger.js";
+import { ORIGIN_FOLDER, userCanUpload } from "./utils/utils.js";
 
 /** Folder created below the Foundry data directory when no location is configured. */
 const DEFAULT_UPLOAD_LOCATION = "uploaded-chat-media";
 
 /**
  * Create the configured upload folder when it is still missing.
+ * A client without the upload permission never browses or creates it, so the
+ * ready hook stays silent for players.
  * @param {string} [uploadLocation]
  * @returns {Promise<void>}
  */
 export async function createUploadFolder(uploadLocation = "") {
   const FilePickerImpl = globalThis.foundry?.applications?.apps?.FilePicker?.implementation ?? globalThis.FilePicker;
   if (!FilePickerImpl) return;
+  if (!userCanUpload(true)) return;
 
   const location = uploadLocation || getMediaSetting("uploadLocation");
   try {
     const folderLocation = await FilePickerImpl.browse(ORIGIN_FOLDER, location);
     if (folderLocation.target === ".") await FilePickerImpl.createDirectory(ORIGIN_FOLDER, location, {});
   } catch (_error) {
-    await FilePickerImpl.createDirectory(ORIGIN_FOLDER, location, {});
+    // The folder is missing when browsing it fails, so create it once.
+    try {
+      await FilePickerImpl.createDirectory(ORIGIN_FOLDER, location, {});
+    } catch (error) {
+      logger.warn("The upload folder could not be created.", error);
+    }
   }
 }
 

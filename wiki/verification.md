@@ -86,18 +86,30 @@ The lab proves the encoders and the fallback contract, but not the Foundry uploa
 
 Record the Foundry build, the browser client, and the observed sizes when the checks are completed.
 
-### Share Media integration checks still pending
+### Share Media integration
 
-The optional hand-off to [Share Media](https://github.com/mech-tools/share-media) is covered by unit tests only: `tests/chat-media.test.js` drives a mocked `game.modules` entry and asserts the API call, the video settings forwarded, the player fallback, the inactive-module case, and the failing-call fallback. Complete these checks in a licensed world with Share Media installed and active:
+The optional hand-off to [Share Media](https://github.com/mech-tools/share-media) is covered by unit tests in `tests/chat-media.test.js`, which drive a mocked `game.modules` entry and assert the API call, the video settings forwarded, the player fallback, the inactive-module case, and the failing-call fallback.
 
-- As a Gamemaster, click an image and a video in a chat message; confirm the Share Media selector opens instead of the built-in popout, and that the chosen mode displays the media on the player client.
-- Confirm the video form opens with the loop and mute values of the clicked video.
-- As a player, click an image and a video; confirm the built-in popout still opens, because the Share Media API is Gamemaster-only.
-- Disable Share Media and click an image and a video; confirm the built-in popout still opens.
+The private Foundry lab (`module-server-private`) ran the same flow against a real world with the scenarios in `scenarios/modules/chat-media/integrations/` and recorded these results:
+
+| Check                                               | Result                                                                              |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Gamemaster clicks a chat image                      | Share Media selector opens (`shm-share-selector-60`); no built-in popout            |
+| Gamemaster clicks a chat video                      | Share Media selector opens (`shm-share-selector-61`); no built-in popout            |
+| Player clicks a chat image                          | Built-in `image-popout` opens; no Share Media selector                              |
+| Player clicks a chat video                          | Built-in `image-popout` opens with the `MediaPopout` video; no Share Media selector |
+| Player client initialization with the module active | `ready` completes; the upload folder is not browsed or created                      |
+
+Environment: Foundry Virtual Tabletop 14.371, `dnd5e` 6.1.2, Share Media 3.14.3, Chat Media 14.0.1 (dist), Chromium through Playwright, world `lab-dnd5e` with a Gamemaster and a PLAYER client.
+
+Still to confirm in a licensed world:
+
+- Confirm the video form opens with the loop and mute values of the clicked video; the selector does not expose them in its application options, so the unit tests remain the only evidence for that hand-off.
+- Disable Share Media and click an image and a video; the unit tests cover the inactive-module branch, the lab run did not repeat it.
 - Click an audio file; confirm it keeps playing inline, because Share Media shares images and videos only.
 - Confirm the add-on browser lists Share Media as a recommended module for Chat Media.
 
-Record the Foundry build, the Share Media version, and the browser clients used when the checks are completed.
+Record the Foundry build, the Share Media version, and the browser clients used when the remaining checks are completed.
 
 ## Maintaining the verification record
 
