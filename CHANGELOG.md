@@ -2,17 +2,6 @@
 
 ## [Unreleased]
 
-### Added
-
-- Added Russian translations for media controls, upload notices and module settings. Thanks to nPocTo_4eJI and evsey9 for the original translation in [#19](https://github.com/p4535992/foundryvtt-chat-media/pull/19).
-
-### Fixed
-
-- Pasting or dropping an image now uploads the file even when the clipboard also contains a private URL. For HTML images without a file, Chat Media tries to upload a copy and keeps the link if the download fails. Thanks to ChrisRosser for [#20](https://github.com/p4535992/foundryvtt-chat-media/pull/20).
-- Pasting or dropping an image no longer posts it twice on Foundry 14: the module claims the payload before the chat editor uploads and inserts its own copy, and a paste that also carries text keeps the editor content. Fixes [#21](https://github.com/p4535992/foundryvtt-chat-media/issues/21).
-- A media source that points to the same Foundry host is stored as a root-relative path, so every client resolves it against its own host instead of the uploader's address. Fixes [#11](https://github.com/p4535992/foundryvtt-chat-media/issues/11).
-- A chat media that cannot be loaded is reported in the browser console with its source, and the image in the message uses the file name, or the last segment of its URL, as alternative text instead of the generic "Unable to load image" label. References [#6](https://github.com/p4535992/foundryvtt-chat-media/issues/6).
-
 ## [14.1.0] - 2026-12-14
 
 ### Added
@@ -28,6 +17,7 @@
 - Declared `share-media` in the `relationships.recommends` list of `src/module.json`, so the add-on browser reports the optional integration.
 - Added the _Maximum upload size_ world setting, 5 MB by default, which refuses a media whose compressed result is still larger than the limit and warns the client; a file that the compression brings under the limit is uploaded with a notice, and `0` disables the limit.
 - Added the Italian localization in `src/lang/it.json`, covering the media settings, the upload notices and the module diagnostics, and declared it in the manifest `languages` list.
+- Added the Russian localization in `src/lang/ru.json`, covering the media controls, the upload notices and the module settings, and declared it in the manifest `languages` list. Thanks to nPocTo_4eJI and evsey9 for the original translation in [#19](https://github.com/p4535992/foundryvtt-chat-media/pull/19).
 
 ### Changed
 
@@ -49,6 +39,10 @@
 - Fixed the player client failing its `ready` initialization when the upload folder was missing: `createUploadFolder` now skips clients without the upload permission and logs a failed folder creation instead of throwing from the ready hook.
 - Fixed the upload button never appearing on Foundry 13 and 14: the button and its hidden file input are now appended to `#chat-controls .control-buttons`, because the `#roll-privacy` anchor used before no longer exists, and they fall back to the legacy anchor and then to the chat input.
 - Fixed the upload pipeline failing when a queued media id started with a digit: `removeAllFromQueue` and the remove button now match the preview by `id` instead of building a CSS selector, so the message is created and the queue is emptied instead of throwing a `SyntaxError`.
+- Fixed a paste or a drop keeping only a private URL that other clients cannot open: the file found in the payload is now uploaded, and an HTML image without a file is downloaded and re-uploaded, keeping the original link when the download fails. Thanks to ChrisRosser for [#20](https://github.com/p4535992/foundryvtt-chat-media/pull/20).
+- Fixed an image being posted twice on Foundry 14: the module claims the paste or drop before the chat editor uploads and inserts its own copy, while a paste that also carries text keeps the editor content. Fixes [#21](https://github.com/p4535992/foundryvtt-chat-media/issues/21).
+- Fixed the media of another client failing to load: a source that points to the Foundry host of the uploader is stored as a root-relative path, so every client resolves it against its own host. Fixes [#11](https://github.com/p4535992/foundryvtt-chat-media/issues/11).
+- Fixed the generic "Unable to load image" label: the image in the message uses the file name, or the last segment of its URL, as alternative text, and a media that cannot be loaded is reported in the browser console with its source. References [#6](https://github.com/p4535992/foundryvtt-chat-media/issues/6).
 
 ### Removed
 
