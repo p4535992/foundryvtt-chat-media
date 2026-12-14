@@ -87,6 +87,16 @@ export function registerMediaSettings() {
     onChange: updateUploadLocation,
   });
 
+  game.settings.register(MODULE_ID, "maxUploadSize", {
+    name: translationKey("maxUploadSize"),
+    hint: translationKey("maxUploadSizeHint"),
+    type: Number,
+    default: 5,
+    scope: "world",
+    config: true,
+    restricted: true,
+  });
+
   // Compression performed in the browser before the upload.
   game.settings.register(MODULE_ID, "gifToVideo", {
     name: translationKey("gifToVideo"),

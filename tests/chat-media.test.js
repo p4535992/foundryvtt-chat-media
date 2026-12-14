@@ -11,6 +11,8 @@ import { getVideoType, isVideo } from "../src/scripts/chat-media/media-helper.js
 import { createUploadFolder } from "../src/scripts/chat-media/settings.js";
 import {
   getImageQueue,
+  isWithinUploadLimit,
+  limitPayloadMedia,
   processDropAndPasteImages,
   processFiles,
   removeAllFromQueue,
@@ -417,6 +419,28 @@ test("paste and drop payloads degrade safely without a DOM parser", async (t) =>
     undefined,
   );
   assert.equal(await processDropAndPasteImages({ getData: () => "", items: [] }, sidebar), undefined);
+});
+
+test("a paste or drop queues a single media at a time", () => {
+  const first = { name: "first.png", type: "image/png" };
+  const second = { name: "second.png", type: "image/png" };
+  const files = [first, second];
+
+  assert.deepEqual(limitPayloadMedia(files), [first]);
+  assert.equal(files.length, 2);
+  assert.deepEqual(limitPayloadMedia(["https://cdn.example/a.png", "https://cdn.example/b.png"]), [
+    "https://cdn.example/a.png",
+  ]);
+  assert.deepEqual(limitPayloadMedia([]), []);
+});
+
+test("the upload limit accepts smaller media and disables itself at zero", () => {
+  const fiveMegabytes = 5 * 1024 * 1024;
+
+  assert.equal(isWithinUploadLimit(1024, fiveMegabytes), true);
+  assert.equal(isWithinUploadLimit(fiveMegabytes, fiveMegabytes), true);
+  assert.equal(isWithinUploadLimit(fiveMegabytes + 1, fiveMegabytes), false);
+  assert.equal(isWithinUploadLimit(Number.MAX_SAFE_INTEGER, 0), true);
 });
 
 test("the upload queue starts empty and clears through the sidebar helpers", () => {

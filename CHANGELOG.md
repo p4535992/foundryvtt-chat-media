@@ -13,6 +13,7 @@
 - Added `isAnimatedWebp`, which reads the `VP8X` flags of a WebP file so an animated WebP is no longer flattened to its first frame: it is uploaded unchanged, or converted to a looping `.webm` when the animated-image setting is enabled.
 - Added an optional integration with the [Share Media](https://github.com/mech-tools/share-media) module: when it is active, a Gamemaster who clicks an image or a video in a chat message opens its share selector (popout, fullscreen, chat or scene, to everyone or to a selection) instead of the built-in popout, while players, worlds without the module and failing share calls keep the built-in popout. The loop and mute state of the clicked video is passed to the share form.
 - Declared `share-media` in the `relationships.recommends` list of `src/module.json`, so the add-on browser reports the optional integration.
+- Added the _Maximum upload size_ world setting, 5 MB by default, which refuses a media whose compressed result is still larger than the limit and warns the client; a file that the compression brings under the limit is uploaded with a notice, and `0` disables the limit.
 
 ### Changed
 
@@ -27,6 +28,7 @@
 - Returned a copy of the queued media from `getImageQueue()`, so callers can no longer mutate the upload queue by accident.
 - Rewrote the chat controls on the native DOM API: the upload area, the upload button, the upload spinner, the preview strip and the drag-and-drop handlers now use `querySelector`, `append`, `before`, `classList` and `addEventListener` instead of the jQuery collection returned by Foundry, so the module no longer depends on the undeclared global `$`.
 - Enabled the _Convert animated GIFs to WebM_ setting by default, because the conversion is where the size saving is largest: a 2,103,897-byte animated GIF stored by the laboratory scenario became a 9,543-byte WebM, and a world that prefers the original file can still turn the setting off.
+- Limited a drag and drop or a paste to one media at a time: only the first supported file or URL of the payload is queued, while the upload button still accepts a multi-file selection.
 
 ### Fixed
 

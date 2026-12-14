@@ -3,7 +3,7 @@
  * @module
  */
 
-import { ORIGIN_FOLDER, randomString, i18n, userCanUpload } from "../utils/utils.js";
+import { ORIGIN_FOLDER, randomString, i18n, i18nFormat, userCanUpload } from "../utils/utils.js";
 import { getFileExtension, optimizeMediaFile } from "./media-optimizer.js";
 import { getUploadingStates } from "../components/loader.js";
 import { logger } from "../../logger.js";
@@ -11,6 +11,9 @@ import { getMediaSetting } from "../settings.js";
 import { videoAttributes } from "../media-helper.js";
 
 const RESTRICTED_DOMAINS = ["static.wikia"];
+
+/** A paste or drop queues one media at a time; extra payload entries are ignored. */
+const PAYLOAD_MEDIA_LIMIT = 1;
 
 /** Parser reused to read HTML pasted into the chat. */
 let domParser;
@@ -152,9 +155,68 @@ const fallbackExtension = (type = "") => {
   return ".jpeg";
 };
 
+/** Bytes allowed by the configured upload limit; zero disables the limit. */
+const getMaxUploadBytes = () => {
+  const limit = Number(getMediaSetting("maxUploadSize")) || 0;
+  return limit > 0 ? limit * 1024 * 1024 : 0;
+};
+
+/**
+ * Check whether a media fits the configured upload limit.
+ * @param {number} size
+ * @param {number} maxBytes - Zero disables the limit.
+ * @returns {boolean}
+ */
+export const isWithinUploadLimit = (size, maxBytes) => !maxBytes || size <= maxBytes;
+
+/**
+ * Render a byte count for the upload notifications.
+ * @param {number} bytes
+ * @returns {string}
+ */
+const formatBytes = (bytes) => {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} kB`;
+  return `${Math.round((bytes / (1024 * 1024)) * 10) / 10} MB`;
+};
+
 const uploadFile = async (saveValue) => {
   try {
     const optimized = await optimizeMediaFile(saveValue.file, { gifToVideo: getMediaSetting("gifToVideo") });
+    const maxBytes = getMaxUploadBytes();
+
+    if (!isWithinUploadLimit(optimized.size, maxBytes)) {
+      logger.warn("The media exceeds the configured upload limit and is not uploaded.", {
+        name: optimized.name,
+        size: optimized.size,
+        maxBytes,
+      });
+      ui.notifications?.warn(
+        i18nFormat("uploadTooLarge", {
+          name: optimized.name,
+          size: formatBytes(optimized.size),
+          limit: formatBytes(maxBytes),
+        }),
+      );
+      return null;
+    }
+
+    if (!isWithinUploadLimit(saveValue.file.size, maxBytes)) {
+      logger.debug("The compression brought the media under the upload limit.", {
+        name: optimized.name,
+        originalSize: saveValue.file.size,
+        size: optimized.size,
+        maxBytes,
+      });
+      ui.notifications?.info(
+        i18nFormat("uploadReduced", {
+          name: optimized.name,
+          original: formatBytes(saveValue.file.size),
+          size: formatBytes(optimized.size),
+          limit: formatBytes(maxBytes),
+        }),
+      );
+    }
+
     const extension = getFileExtension(optimized.name) || fallbackExtension(optimized.type);
     const fileToUpload = new File([optimized], `${saveValue.id}${extension}`, { type: optimized.type });
 
@@ -191,7 +253,9 @@ const addImageToQueue = async (saveValue, sidebar) => {
 
     if (saveValue.file) {
       if (!userCanUpload()) return;
-      saveValue.imageSrc = await uploadFile(saveValue);
+      const uploadedSrc = await uploadFile(saveValue);
+      if (!uploadedSrc) return;
+      saveValue.imageSrc = uploadedSrc;
     }
 
     const imagePreview = createMediaPreview(saveValue);
@@ -236,7 +300,14 @@ export const processFiles = (files, sidebar) => {
 };
 
 /**
- * Queue the images and files carried by a paste or drop payload.
+ * Keep the media that a paste or drop is allowed to queue.
+ * @param {string[] | File[]} media
+ * @returns {string[] | File[]}
+ */
+export const limitPayloadMedia = (media) => media.slice(0, PAYLOAD_MEDIA_LIMIT);
+
+/**
+ * Queue the first media carried by a paste or drop payload.
  * @param {DataTransfer | DataTransferItemList} eventData
  * @param {HTMLElement} sidebar
  * @returns {Promise<void>}
@@ -288,8 +359,15 @@ export const processDropAndPasteImages = async (eventData, sidebar) => {
 
   const urls = extractUrlFromEventData(eventData);
   if (urls && urls.length) {
-    logger.debug("Queueing the URLs found in the payload.", urls);
-    return await urlsFromEventDataHandler(urls);
+    const urlsToQueue = limitPayloadMedia(urls);
+    if (urlsToQueue.length < urls.length) {
+      logger.debug("The payload carried more than one media; only the first one is queued.", {
+        received: urls.length,
+        queued: urlsToQueue.length,
+      });
+    }
+    logger.debug("Queueing the URLs found in the payload.", urlsToQueue);
+    return await urlsFromEventDataHandler(urlsToQueue);
   }
 
   /**
@@ -344,8 +422,15 @@ export const processDropAndPasteImages = async (eventData, sidebar) => {
 
   const filesExtracted = extractFilesFromEventData(eventData);
   if (filesExtracted && filesExtracted.length) {
-    logger.debug("Queueing the files found in the payload.", filesExtracted);
-    return await processFiles(filesExtracted, sidebar);
+    const filesToQueue = limitPayloadMedia(filesExtracted);
+    if (filesToQueue.length < filesExtracted.length) {
+      logger.debug("The payload carried more than one media; only the first one is queued.", {
+        received: filesExtracted.length,
+        queued: filesToQueue.length,
+      });
+    }
+    logger.debug("Queueing the files found in the payload.", filesToQueue);
+    return await processFiles(filesToQueue, sidebar);
   }
 
   logger.debug("The paste or drop payload carried no supported media.");

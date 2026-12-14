@@ -11,6 +11,14 @@ export const ORIGIN_FOLDER = "data";
 export const i18n = (key) => game.i18n.localize(translationKey(key));
 
 /**
+ * Localize a chat media translation key and fill its placeholders.
+ * @param {string} key
+ * @param {object} [data]
+ * @returns {string}
+ */
+export const i18nFormat = (key, data = {}) => game.i18n.format(translationKey(key), data);
+
+/**
  * Create a random identifier for a queued upload.
  * @returns {string}
  */
