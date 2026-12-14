@@ -38,7 +38,7 @@ cvideo <URL TO VIDEO>
 
 ### Upload from the chat sidebar
 
-The chat sidebar gains an upload button, a drag and drop area, and paste handling for image files. Every queued file is compressed in the browser before the upload: images are re-encoded to WebP with the alpha channel preserved, and videos are transcoded to WebM through WebCodecs. Animated GIF/APNG files, SVG vector graphics and formats the browser cannot decode are uploaded unchanged, and a file is always kept when compression fails or produces a bigger result.
+The chat sidebar gains an upload button, a drag and drop area, and paste handling for image files. Every queued file is compressed in the browser before the upload: images are re-encoded to WebP with the alpha channel preserved, and videos are transcoded to WebM through WebCodecs. Animated GIF/APNG files are uploaded unchanged unless the _Convert animated GIFs to WebM_ setting is enabled, which re-encodes them as loopable videos and flattens their transparency; SVG vector graphics and formats the browser cannot decode are always uploaded unchanged. A file is always kept when compression fails or produces a bigger result.
 
 ![usage](./wiki/example.gif)
 
@@ -106,7 +106,7 @@ src/
       share-media/
         media-popout.js       Media popout dialog
       lib/
-        lib.js                Shared media helpers
+        media-helper.js       Shared media helpers
       utils/                  utils and jquery-wrappers
     lib/
       libwrapper-shim.js      Attributed optional fallback

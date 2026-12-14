@@ -5,12 +5,15 @@
 ### Added
 
 - Compressed every media file queued for a chat message before the upload: images are re-encoded to WebP with the native canvas encoder, keeping the alpha channel, and videos are transcoded to WebM through WebCodecs through the `mediabunny` package.
+- Added the _Convert animated GIFs to WebM_ setting, disabled by default, which re-encodes animated GIF and APNG files as loopable WebM videos through the WebCodecs `ImageDecoder` and keeps the original file when the result is not smaller.
 
 ### Changed
 
 - Replaced the vendored `browser-image-compression` bundle with `src/scripts/chat-media/processors/media-optimizer.js`, which reduced `module.js` from 103.5 kB to 55.8 kB and loads the video toolkit only when a video is queued.
 - Uploaded animated GIF/APNG files, SVG vector graphics and formats without a browser decoder unchanged, and kept the original file whenever compression fails or produces a bigger result.
 - Named the uploaded file after the compressed result, so the preview and the chat message describe the extension and MIME type that were actually stored.
+- Registered the chat media preferences one by one in `src/scripts/chat-media/settings.js`, replacing the shared definition array and the internal `getMediaSettings`/`MEDIA_SETTING_KEYS` helpers with the explicit `game.settings.register` calls used by the sibling modules.
+- Renamed the shared media helpers from `src/scripts/chat-media/lib/lib.js` to `src/scripts/chat-media/lib/media-helper.js` and updated every importer.
 
 ### Removed
 

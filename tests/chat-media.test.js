@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { ChatResolver } from "../src/scripts/chat-media/components/chat-resolver.js";
 import { initChatMessage } from "../src/scripts/chat-media/components/chat-message.js";
-import { getVideoType, isVideo } from "../src/scripts/chat-media/lib/lib.js";
+import { getVideoType, isVideo } from "../src/scripts/chat-media/lib/media-helper.js";
 import {
   getImageQueue,
   processDropAndPasteImages,
@@ -17,6 +17,7 @@ import {
 import MediaPopout from "../src/scripts/chat-media/share-media/media-popout.js";
 import {
   getFileExtension,
+  optimizeAnimatedImageToWebM,
   optimizeMediaFile,
   optimizeVideoToWebM,
   replaceFileExtension,
@@ -338,6 +339,13 @@ test("queued media is routed to the WebP, WebM or passthrough strategy", () => {
     assert.equal(selectMediaStrategy({ name, type: "" }), "passthrough", name);
   }
 
+  // Animated images only leave the passthrough path when the setting is enabled.
+  for (const name of ["a.gif", "a.apng"]) {
+    assert.equal(selectMediaStrategy({ name, type: "" }, { gifToVideo: true }), "animation", name);
+  }
+
+  assert.equal(selectMediaStrategy({ name: "a.svg", type: "" }, { gifToVideo: true }), "passthrough");
+  assert.equal(selectMediaStrategy({ name: "a.png", type: "" }, { gifToVideo: true }), "image");
   assert.equal(selectMediaStrategy({ name: "a.tif", type: "" }), "passthrough");
   assert.equal(selectMediaStrategy({ name: "a.txt", type: "text/plain" }), "passthrough");
   assert.equal(selectMediaStrategy({}), "passthrough");
@@ -348,6 +356,8 @@ test("pasted blobs without an extension fall back to their MIME type", () => {
   assert.equal(selectMediaStrategy({ name: "blob", type: "image/png" }), "image");
   assert.equal(selectMediaStrategy({ name: "blob", type: "video/mp4" }), "video");
   assert.equal(selectMediaStrategy({ name: "blob", type: "image/gif" }), "passthrough");
+  assert.equal(selectMediaStrategy({ name: "blob", type: "image/gif" }, { gifToVideo: true }), "animation");
+  assert.equal(selectMediaStrategy({ name: "blob", type: "image/apng" }, { gifToVideo: true }), "animation");
   assert.equal(selectMediaStrategy({ name: "blob", type: "image/svg+xml" }), "passthrough");
 });
 
@@ -369,4 +379,10 @@ test("compression failures keep the original file and never reject", async (t) =
   // Without a browser decoder the image path fails and the original file survives.
   const image = { name: "map.png", size: 2048, type: "image/png" };
   assert.equal(await optimizeMediaFile(image), image);
+
+  // The animated path degrades to the original file when WebCodecs is missing.
+  const animation = { name: "loop.gif", size: 2048, type: "image/gif" };
+  assert.equal(await optimizeAnimatedImageToWebM(animation), animation);
+  assert.equal(await optimizeMediaFile(animation, { gifToVideo: true }), animation);
+  assert.ok(warnings.some((warning) => warning.includes("loop.gif")));
 });

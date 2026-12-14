@@ -148,7 +148,7 @@ const addEventToRemoveButton = (removeButton, saveValue, uploadArea) => {
 
 const uploadFile = async (saveValue) => {
   try {
-    const optimized = await optimizeMediaFile(saveValue.file);
+    const optimized = await optimizeMediaFile(saveValue.file, { gifToVideo: getMediaSetting("gifToVideo") });
     const extension = getFileExtension(optimized.name) || (optimized.type?.startsWith("video/") ? ".mp4" : ".jpeg");
     const fileToUpload = new File([optimized], `${saveValue.id}${extension}`, { type: optimized.type });
 

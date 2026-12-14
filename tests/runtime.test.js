@@ -88,7 +88,16 @@ test("lifecycle exposes the public API and active socket after services are read
   assert.ok(installedModule.api instanceof ModuleApi);
   assert.deepEqual(
     registered.map((entry) => entry.key),
-    ["debug", "uploadButton", "uploadLocation", "videoAutoplay", "videoLoop", "videoMuted", "videoControls"],
+    [
+      "debug",
+      "uploadButton",
+      "uploadLocation",
+      "gifToVideo",
+      "videoAutoplay",
+      "videoLoop",
+      "videoMuted",
+      "videoControls",
+    ],
   );
   assert.equal(typeof renderHooks.get("renderSettingsConfig"), "function");
   assert.deepEqual(reads, []);

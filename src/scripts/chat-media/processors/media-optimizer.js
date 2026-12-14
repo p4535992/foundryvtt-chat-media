@@ -22,12 +22,18 @@ export const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
 const IMAGE_EXTENSIONS = [".avif", ".bmp", ".jpeg", ".jpg", ".png", ".webp"];
 /** Extensions transcoded to WebM. */
 const VIDEO_EXTENSIONS = [".m4v", ".mp4", ".ogv", ".webm"];
-/** Extensions uploaded unchanged: vector graphics, animations and formats without a browser decoder. */
-const PASSTHROUGH_EXTENSIONS = [".apng", ".gif", ".svg", ".tif", ".tiff"];
+/** Animated extensions that can be either kept or re-encoded as WebM. */
+const ANIMATED_EXTENSIONS = [".apng", ".gif"];
+/** Animated MIME types that can be either kept or re-encoded as WebM. */
+const ANIMATED_TYPES = ["image/apng", "image/gif"];
+/** Extensions uploaded unchanged: vector graphics and formats without a browser decoder. */
+const PASSTHROUGH_EXTENSIONS = [".svg", ".tif", ".tiff"];
 /** MIME types that must keep their original bytes for the same reasons. */
-const PASSTHROUGH_TYPES = ["image/apng", "image/gif", "image/svg+xml", "image/tiff"];
+const PASSTHROUGH_TYPES = ["image/svg+xml", "image/tiff"];
 /** WebM codecs tried in order of preference. */
 const VIDEO_CODECS = ["vp9", "vp8"];
+/** Frame duration used when an animated image does not declare one, in seconds. */
+const DEFAULT_ANIMATION_FRAME_DURATION = 0.1;
 
 /**
  * Read the lowercase extension of a file name, including the leading dot.
@@ -53,12 +59,15 @@ export const replaceFileExtension = (name, extension) => {
 /**
  * Decide how a queued file is handled before the upload.
  * @param {{name?: string, type?: string}} file
- * @returns {"image" | "video" | "passthrough"}
+ * @param {{gifToVideo?: boolean}} [options] Whether animated images should become WebM videos.
+ * @returns {"image" | "video" | "animation" | "passthrough"}
  */
-export const selectMediaStrategy = (file) => {
+export const selectMediaStrategy = (file, { gifToVideo = false } = {}) => {
   const extension = getFileExtension(file?.name);
   const type = file?.type ?? "";
+  const isAnimated = ANIMATED_EXTENSIONS.includes(extension) || ANIMATED_TYPES.includes(type);
 
+  if (isAnimated) return gifToVideo ? "animation" : "passthrough";
   if (PASSTHROUGH_EXTENSIONS.includes(extension) || PASSTHROUGH_TYPES.includes(type)) return "passthrough";
   if (IMAGE_EXTENSIONS.includes(extension) || type.startsWith("image/")) return "image";
   if (VIDEO_EXTENSIONS.includes(extension) || type.startsWith("video/")) return "video";
@@ -258,20 +267,112 @@ export const optimizeVideoToWebM = async (file, { maxDimension = VIDEO_MAX_DIMEN
 };
 
 /**
+ * Re-encode an animated GIF or APNG as a WebM video.
+ *
+ * Frames are decoded with the WebCodecs `ImageDecoder` and pushed into a
+ * `CanvasSource`, so the browser only needs to support VP9 or VP8 encoding.
+ * The alpha channel of the source is flattened because the encoder discards it.
+ * @param {File} file
+ * @param {{maxDimension?: number}} [options]
+ * @returns {Promise<File>}
+ */
+export const optimizeAnimatedImageToWebM = async (file, { maxDimension = VIDEO_MAX_DIMENSION } = {}) => {
+  const ImageDecoderImpl = globalThis.ImageDecoder;
+
+  if (typeof ImageDecoderImpl !== "function" || typeof globalThis.VideoEncoder === "undefined") {
+    logger.warn("WebCodecs is unavailable; the animated image is uploaded without compression.", file.name);
+    return file;
+  }
+
+  if (file.size > MAX_VIDEO_BYTES) {
+    logger.warn("The animated image is too large to be transcoded in the browser; uploading it unchanged.", {
+      name: file.name,
+      size: file.size,
+    });
+    return file;
+  }
+
+  const { BufferTarget, CanvasSource, Output, QUALITY_MEDIUM, WebMOutputFormat } = await import("mediabunny");
+
+  const decoder = new ImageDecoderImpl({ data: await file.arrayBuffer(), type: file.type || "image/gif" });
+
+  try {
+    await decoder.tracks.ready;
+    const track = decoder.tracks.selectedTrack;
+    const frameCount = track?.frameCount ?? 0;
+    if (!frameCount) {
+      logger.warn("The animated image has no readable frames; uploading it unchanged.", file.name);
+      return file;
+    }
+
+    const firstFrame = await decoder.decode({ frameIndex: 0 });
+    const sourceWidth = firstFrame.image.displayWidth;
+    const sourceHeight = firstFrame.image.displayHeight;
+    firstFrame.image.close();
+    if (!sourceWidth || !sourceHeight) {
+      logger.warn("The animated image has no readable size; uploading it unchanged.", file.name);
+      return file;
+    }
+
+    const scale = maxDimension > 0 ? Math.min(1, maxDimension / Math.max(sourceWidth, sourceHeight)) : 1;
+    const width = Math.max(2, Math.round((sourceWidth * scale) / 2) * 2);
+    const height = Math.max(2, Math.round((sourceHeight * scale) / 2) * 2);
+
+    const codec = await selectVideoCodec({ width, height });
+    if (!codec) {
+      logger.warn("No WebM video codec is available in this browser; uploading the image unchanged.", file.name);
+      return file;
+    }
+
+    const canvas = createCanvas(width, height);
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("The browser did not provide a 2D canvas context.");
+
+    const output = new Output({ format: new WebMOutputFormat(), target: new BufferTarget() });
+    const source = new CanvasSource(canvas, { codec, quality: QUALITY_MEDIUM, keyFrameInterval: 1 });
+    output.addVideoTrack(source, { frameRate: 30 });
+    await output.start();
+
+    let timestamp = 0;
+    for (let index = 0; index < frameCount; index += 1) {
+      const { image } = await decoder.decode({ frameIndex: index });
+      const duration =
+        image.duration && image.duration > 0 ? image.duration / 1_000_000 : DEFAULT_ANIMATION_FRAME_DURATION;
+
+      // Clearing first keeps transparent pixels of the previous frame from showing through.
+      context.clearRect(0, 0, width, height);
+      context.drawImage(image, 0, 0, width, height);
+      await source.add(timestamp, duration);
+
+      timestamp += duration;
+      image.close();
+    }
+
+    await output.finalize();
+    const buffer = output.target.buffer;
+    if (!buffer) throw new Error("The animated image conversion produced no output buffer.");
+
+    return new File([buffer], replaceFileExtension(file.name, ".webm"), { type: "video/webm" });
+  } finally {
+    decoder.close();
+  }
+};
+
+/**
  * Compress one queued file, falling back to the original whenever the result is unusable.
  * @param {File} file
- * @param {{image?: {quality?: number, maxDimension?: number}, video?: {maxDimension?: number}}} [options]
+ * @param {{gifToVideo?: boolean, image?: {quality?: number, maxDimension?: number}, video?: {maxDimension?: number}, animation?: {maxDimension?: number}}} [options]
  * @returns {Promise<File>}
  */
 export const optimizeMediaFile = async (file, options = {}) => {
-  const strategy = selectMediaStrategy(file);
+  const strategy = selectMediaStrategy(file, { gifToVideo: options.gifToVideo });
   if (strategy === "passthrough") return file;
 
   try {
-    const optimized =
-      strategy === "image"
-        ? await optimizeImageToWebP(file, options.image)
-        : await optimizeVideoToWebM(file, options.video);
+    let optimized;
+    if (strategy === "image") optimized = await optimizeImageToWebP(file, options.image);
+    else if (strategy === "video") optimized = await optimizeVideoToWebM(file, options.video);
+    else optimized = await optimizeAnimatedImageToWebM(file, options.animation);
 
     if (!optimized || optimized.size >= file.size) {
       logger.debug("The compressed media is not smaller; keeping the original file.", {

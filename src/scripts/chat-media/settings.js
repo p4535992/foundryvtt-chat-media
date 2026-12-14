@@ -1,20 +1,10 @@
 /**
- * Register the upload and video preferences for chat media.
+ * Register, read and persist the chat media preferences.
  * @module
  */
 
 import { MODULE_ID, translationKey } from "../constants.js";
 import { ORIGIN_FOLDER } from "./utils/utils.js";
-
-/** Module-scoped setting keys for chat media. */
-export const MEDIA_SETTING_KEYS = Object.freeze({
-  uploadButton: "uploadButton",
-  uploadLocation: "uploadLocation",
-  videoAutoplay: "videoAutoplay",
-  videoLoop: "videoLoop",
-  videoMuted: "videoMuted",
-  videoControls: "videoControls",
-});
 
 /** Folder created below the Foundry data directory when no location is configured. */
 const DEFAULT_UPLOAD_LOCATION = "uploaded-chat-media";
@@ -28,7 +18,7 @@ export async function createUploadFolder(uploadLocation = "") {
   const FilePickerImpl = globalThis.foundry?.applications?.apps?.FilePicker?.implementation ?? globalThis.FilePicker;
   if (!FilePickerImpl) return;
 
-  const location = uploadLocation || getMediaSetting(MEDIA_SETTING_KEYS.uploadLocation);
+  const location = uploadLocation || getMediaSetting("uploadLocation");
   try {
     const folderLocation = await FilePickerImpl.browse(ORIGIN_FOLDER, location);
     if (folderLocation.target === ".") await FilePickerImpl.createDirectory(ORIGIN_FOLDER, location, {});
@@ -55,88 +45,80 @@ async function updateUploadLocation(newUploadLocation) {
   if (newUploadLocation !== location) shouldChangeLocation = true;
 
   await createUploadFolder(location);
-  if (shouldChangeLocation) await setMediaSetting(MEDIA_SETTING_KEYS.uploadLocation, location);
-}
-
-/**
- * Build the registered definitions for the media preferences.
- * @returns {{key: string, options: Record<string, unknown>}[]}
- */
-export function getMediaSettings() {
-  return [
-    {
-      key: MEDIA_SETTING_KEYS.uploadButton,
-      options: {
-        name: translationKey("uploadButton"),
-        hint: translationKey("uploadButtonHint"),
-        type: Boolean,
-        default: true,
-        config: true,
-        requiresReload: true,
-      },
-    },
-    {
-      key: MEDIA_SETTING_KEYS.uploadLocation,
-      options: {
-        name: translationKey("uploadLocation"),
-        hint: translationKey("uploadLocationHint"),
-        type: String,
-        default: DEFAULT_UPLOAD_LOCATION,
-        scope: "world",
-        config: true,
-        restricted: true,
-        onChange: updateUploadLocation,
-      },
-    },
-    {
-      key: MEDIA_SETTING_KEYS.videoAutoplay,
-      options: {
-        name: translationKey("videoAutoplay"),
-        hint: translationKey("videoAutoplayHint"),
-        type: Boolean,
-        default: true,
-        config: true,
-      },
-    },
-    {
-      key: MEDIA_SETTING_KEYS.videoLoop,
-      options: {
-        name: translationKey("videoLoop"),
-        hint: translationKey("videoLoopHint"),
-        type: Boolean,
-        default: true,
-        config: true,
-      },
-    },
-    {
-      key: MEDIA_SETTING_KEYS.videoMuted,
-      options: {
-        name: translationKey("videoMuted"),
-        hint: translationKey("videoMutedHint"),
-        type: Boolean,
-        default: true,
-        config: true,
-      },
-    },
-    {
-      key: MEDIA_SETTING_KEYS.videoControls,
-      options: {
-        name: translationKey("videoControls"),
-        hint: translationKey("videoControlsHint"),
-        type: Boolean,
-        default: false,
-        config: true,
-      },
-    },
-  ];
+  if (shouldChangeLocation) await setMediaSetting("uploadLocation", location);
 }
 
 /**
  * Register every media preference with Foundry.
+ *
+ * Each preference is registered explicitly, in the order it appears in the
+ * settings window, so its label, default and behaviour stay readable next to
+ * the option that uses them.
  * @returns {void}
  */
 export function registerMediaSettings() {
-  for (const { key, options } of getMediaSettings()) game.settings.register(MODULE_ID, key, options);
+  // Upload controls.
+  game.settings.register(MODULE_ID, "uploadButton", {
+    name: translationKey("uploadButton"),
+    hint: translationKey("uploadButtonHint"),
+    type: Boolean,
+    default: true,
+    config: true,
+    requiresReload: true,
+  });
+
+  game.settings.register(MODULE_ID, "uploadLocation", {
+    name: translationKey("uploadLocation"),
+    hint: translationKey("uploadLocationHint"),
+    type: String,
+    default: DEFAULT_UPLOAD_LOCATION,
+    scope: "world",
+    config: true,
+    restricted: true,
+    onChange: updateUploadLocation,
+  });
+
+  // Compression performed in the browser before the upload.
+  game.settings.register(MODULE_ID, "gifToVideo", {
+    name: translationKey("gifToVideo"),
+    hint: translationKey("gifToVideoHint"),
+    type: Boolean,
+    default: false,
+    config: true,
+  });
+
+  // Playback of the videos rendered in chat.
+  game.settings.register(MODULE_ID, "videoAutoplay", {
+    name: translationKey("videoAutoplay"),
+    hint: translationKey("videoAutoplayHint"),
+    type: Boolean,
+    default: true,
+    config: true,
+  });
+
+  game.settings.register(MODULE_ID, "videoLoop", {
+    name: translationKey("videoLoop"),
+    hint: translationKey("videoLoopHint"),
+    type: Boolean,
+    default: true,
+    config: true,
+  });
+
+  game.settings.register(MODULE_ID, "videoMuted", {
+    name: translationKey("videoMuted"),
+    hint: translationKey("videoMutedHint"),
+    type: Boolean,
+    default: true,
+    config: true,
+  });
+
+  game.settings.register(MODULE_ID, "videoControls", {
+    name: translationKey("videoControls"),
+    hint: translationKey("videoControlsHint"),
+    type: Boolean,
+    default: false,
+    config: true,
+  });
 }
 
 /**

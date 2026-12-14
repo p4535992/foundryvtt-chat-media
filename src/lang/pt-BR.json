@@ -7,6 +7,8 @@
     "uploadLocationHint": "Onde as imagens devem ser enviadas. Necessário reiniciar o mundo.",
     "uploadButton": "Botão de Envio",
     "uploadButtonHint": "Exibe o botão de envio. Necessário reiniciar o mundo.",
+    "gifToVideo": "Converter GIFs animados em WebM",
+    "gifToVideoHint": "Codifica arquivos GIF e APNG animados como vídeos WebM, que costumam ser menores. A transparência é achatada e o arquivo é mantido quando a conversão falha ou aumenta de tamanho.",
     "videoAutoplay": "Reprodução Automática de Vídeo",
     "videoAutoplayHint": "Reproduza vídeos automaticamente quando eles aparecerem no chat.",
     "videoLoop": "Loop de Vídeo",

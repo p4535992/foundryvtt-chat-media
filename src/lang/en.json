@@ -7,6 +7,8 @@
     "uploadLocationHint": "[Will take effect after refresh] Where should the images be uploaded",
     "uploadButton": "Upload button",
     "uploadButtonHint": "[Will take effect after refresh] Display the upload button",
+    "gifToVideo": "Convert animated GIFs to WebM",
+    "gifToVideoHint": "Encode animated GIF and APNG files as WebM videos, which are usually smaller. Transparency is flattened and the file is kept as it is when the conversion fails or grows.",
     "videoAutoplay": "Video Autoplay",
     "videoAutoplayHint": "Automatically play videos when they appear in chat",
     "videoLoop": "Video Loop",
