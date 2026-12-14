@@ -11,6 +11,8 @@
 - Added `src/scripts/chat-media/tools/jsquash/converter.mjs`, a local adapter that encodes WebP with the vendored libwebp binary when the browser cannot encode it natively, so Firefox and Safari clients also store smaller `.webp` images.
 - Widened the conversion routing to every format the pipeline can handle: `.ico` and `.jfif` images join the WebP path, `.mp3`, `.wav`, `.m4a`, `.aac`, `.flac`, `.ogg`, `.oga`, `.opus` and `.weba` join the new Ogg Opus path, and `.mov`, `.mkv`, `.ts`, `.mts`, `.m2ts` and `.3gp` join the WebM path, so a file with a missing MIME type is still compressed.
 - Added `isAnimatedWebp`, which reads the `VP8X` flags of a WebP file so an animated WebP is no longer flattened to its first frame: it is uploaded unchanged, or converted to a looping `.webm` when the animated-image setting is enabled.
+- Added an optional integration with the [Share Media](https://github.com/mech-tools/share-media) module: when it is active, a Gamemaster who clicks an image or a video in a chat message opens its share selector (popout, fullscreen, chat or scene, to everyone or to a selection) instead of the built-in popout, while players, worlds without the module and failing share calls keep the built-in popout. The loop and mute state of the clicked video is passed to the share form.
+- Declared `share-media` in the `relationships.recommends` list of `src/module.json`, so the add-on browser reports the optional integration.
 
 ### Changed
 

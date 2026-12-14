@@ -48,6 +48,10 @@ Any image the browser can decode becomes WebP: PNG, JPEG, WebP, AVIF, BMP and IC
 
 Rendered media can be opened in a dedicated popout dialog, so images and videos can be inspected without leaving the chat.
 
+### Share Media integration
+
+When the [Share Media](https://github.com/mech-tools/share-media) module is installed and active, clicking an image or a video in a chat message opens its share selector instead of the built-in popout: the Gamemaster picks the mode (popout window, fullscreen, chat or scene) and the recipients (everyone or a selection). The loop and mute state of the clicked video is passed as the initial value of the share form. The popout dialog of this module stays the fallback for players, for worlds without Share Media and for any share call that fails, so the module keeps working on its own. Share Media shares images and videos only, so audio files keep playing inline from the chat message.
+
 ### Prerequisites
 
 `Upload New Files` permission, if a user doesn't have it, they will get an warning every time they try to upload an image
@@ -108,6 +112,7 @@ src/
         media-optimizer.js    WebP, WebM and OGG compression with safe fallbacks
       share-media/
         media-popout.js       Media popout dialog
+        share-media-bridge.js Optional Share Media hand-off
       tools/                  Vendored browser tools, refreshed by npm run tools:update
       utils/                  utils and jquery-wrappers
     lib/
@@ -125,7 +130,7 @@ vite.config.js                JavaScript Vite configuration
 
 `src/` contains the authored runtime and resources. The package declares `main: "module.js"`; Foundry loads the generated entry listed in `src/module.json.esmodules`.
 
-The scripts are split into two layers. The template layer (`api.js`, `module-registry.js`, `settings.js`, `settings-reset.js`, `handlebars-helpers.js`, `wrappers.js`, `socket/`, `hooks/`, `applications/`) is kept byte-comparable with `foundryvtt-module-template` and tracked in `upstream.json`; its only runtime consumer is the `getStatus` query registered in `socket/handlers.js`. The functional layer under `chat-media/` holds the chat commands, the upload pipeline, and the media popout. Change the functional layer for chat media behavior; treat the template layer as the shared public surface and compare it with `npm run upstream:check` before editing it.
+The scripts are split into two layers. The template layer (`api.js`, `module-registry.js`, `settings.js`, `settings-reset.js`, `handlebars-helpers.js`, `wrappers.js`, `socket/`, `hooks/`, `applications/`) is kept byte-comparable with `foundryvtt-module-template` and tracked in `upstream.json`; its only runtime consumer is the `getStatus` query registered in `socket/handlers.js`. The functional layer under `chat-media/` holds the chat commands, the upload pipeline, the media popout, and the optional Share Media hand-off. Change the functional layer for chat media behavior; treat the template layer as the shared public surface and compare it with `npm run upstream:check` before editing it.
 
 ## Development commands
 
@@ -215,3 +220,5 @@ See **[Third-party notices](THIRD_PARTY_NOTICES.md)** for the upstream license r
 ## Acknowledgements
 
 Bootstrapped with League of Extraordinary FoundryVTT Developers [foundry-vtt-types](https://github.com/League-of-Foundry-Developers/foundry-vtt-types).
+
+The optional sharing hand-off targets the public API of [Share Media](https://github.com/mech-tools/share-media), which is not bundled with this module.

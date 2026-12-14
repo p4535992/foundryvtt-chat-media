@@ -1,10 +1,11 @@
 /**
- * Open chat images and videos in a popout window.
+ * Open chat images and videos in a popout window, or hand them to Share Media.
  * @module
  */
 
 import { logger } from "../../logger.js";
 import MediaPopout from "../share-media/media-popout.js";
+import { shareWithShareMedia } from "../share-media/share-media-bridge.js";
 
 /**
  * Resolve the Foundry image popout implementation available on the running build.
@@ -25,6 +26,9 @@ export const initChatMessage = (html) => {
     const clickImageHandle = (event) => {
       const target = /** @type {HTMLImageElement} */ (event.currentTarget);
       const src = target.dataset.src ?? target.src;
+
+      // Share Media owns the sharing UI when it is installed.
+      if (shareWithShareMedia(src)) return;
 
       const options = { src: src, editable: false, shareable: true };
       const ImagePopoutClass = getImagePopoutClass();
@@ -97,8 +101,12 @@ export const initChatMessage = (html) => {
       const clickTimeout = setTimeout(() => {
         if (!target.dataset.doubleClickFlag) {
           const src = target.dataset.src ?? target.src;
-          const mediaPopout = new MediaPopout(src, { editable: false, shareable: true });
-          mediaPopout.render({ force: true });
+
+          // Share Media owns the sharing UI when it is installed.
+          if (!shareWithShareMedia(src, { loop: target.loop, mute: target.muted })) {
+            const mediaPopout = new MediaPopout(src, { editable: false, shareable: true });
+            mediaPopout.render({ force: true });
+          }
         }
 
         delete target.dataset.clickTimeout;

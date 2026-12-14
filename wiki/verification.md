@@ -86,6 +86,19 @@ The lab proves the encoders and the fallback contract, but not the Foundry uploa
 
 Record the Foundry build, the browser client, and the observed sizes when the checks are completed.
 
+### Share Media integration checks still pending
+
+The optional hand-off to [Share Media](https://github.com/mech-tools/share-media) is covered by unit tests only: `tests/chat-media.test.js` drives a mocked `game.modules` entry and asserts the API call, the video settings forwarded, the player fallback, the inactive-module case, and the failing-call fallback. Complete these checks in a licensed world with Share Media installed and active:
+
+- As a Gamemaster, click an image and a video in a chat message; confirm the Share Media selector opens instead of the built-in popout, and that the chosen mode displays the media on the player client.
+- Confirm the video form opens with the loop and mute values of the clicked video.
+- As a player, click an image and a video; confirm the built-in popout still opens, because the Share Media API is Gamemaster-only.
+- Disable Share Media and click an image and a video; confirm the built-in popout still opens.
+- Click an audio file; confirm it keeps playing inline, because Share Media shares images and videos only.
+- Confirm the add-on browser lists Share Media as a recommended module for Chat Media.
+
+Record the Foundry build, the Share Media version, and the browser clients used when the checks are completed.
+
 ## Maintaining the verification record
 
 Keep release-specific test results separate from compatibility claims. Adding a dependency, integration, compendium, or permission-sensitive feature may require additional focused checks. Record the exact Foundry build and client roles used when completing runtime validation.

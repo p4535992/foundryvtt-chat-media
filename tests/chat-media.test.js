@@ -16,6 +16,11 @@ import {
 } from "../src/scripts/chat-media/processors/file-processor.js";
 import MediaPopout from "../src/scripts/chat-media/share-media/media-popout.js";
 import {
+  canShareWithShareMedia,
+  getShareMediaApi,
+  shareWithShareMedia,
+} from "../src/scripts/chat-media/share-media/share-media-bridge.js";
+import {
   getFileExtension,
   isAnimatedWebp,
   optimizeAnimatedImageToWebM,
@@ -38,14 +43,15 @@ const VIDEO_SETTINGS = {
 
 /**
  * Install the Foundry globals used by the chat media modules.
- * @param {{isGM?: boolean, settings?: Record<string, unknown>, permissions?: number[] | null}} [options]
+ * @param {{isGM?: boolean, settings?: Record<string, unknown>, permissions?: number[] | null, modules?: Map<string, object>}} [options]
  * @returns {{settings: Record<string, unknown>, warnings: string[]}}
  */
-function installFoundry({ isGM = true, settings = {}, permissions = [1, 2] } = {}) {
+function installFoundry({ isGM = true, settings = {}, permissions = [1, 2], modules = new Map() } = {}) {
   const warnings = [];
   const values = { ...settings };
   globalThis.game = {
     user: { isGM, role: 1, viewedScene: "scene-1" },
+    modules: { get: (id) => modules.get(id) },
     i18n: { localize: (key) => key },
     permissions: permissions ? { FILES_UPLOAD: permissions } : {},
     settings: {
@@ -66,6 +72,7 @@ function clearFoundry() {
   delete globalThis.ui;
   delete globalThis.CONST;
   delete globalThis.foundry;
+  delete globalThis.document;
 }
 
 /**
@@ -245,6 +252,140 @@ test("chat message clicks are ignored when Foundry provides no image popout", ()
   assert.equal(listeners.length, 1);
   assert.equal(listeners[0].type, "click");
   listeners[0].listener({ currentTarget: { dataset: { src: "https://cdn.example/a.png" } } });
+});
+
+test("Share Media takes over the sharing of chat media for Gamemasters", async (t) => {
+  const shares = [];
+  const api = { share: (src, settings) => shares.push({ src, settings }) };
+  installFoundry({ modules: new Map([["share-media", { active: true, api }]]) });
+  t.after(clearFoundry);
+
+  let popouts = 0;
+  globalThis.foundry = {
+    applications: {
+      apps: {
+        ImagePopout: class {
+          constructor() {
+            popouts += 1;
+          }
+          render() {}
+        },
+      },
+    },
+  };
+  globalThis.document = { fullscreenElement: null };
+
+  assert.equal(getShareMediaApi(), api);
+  assert.equal(canShareWithShareMedia(), true);
+
+  const imageListeners = [];
+  const image = {
+    dataset: { src: "https://cdn.example/a.png" },
+    addEventListener: (type, listener) => imageListeners.push({ listener, type }),
+  };
+  const videoListeners = [];
+  const video = {
+    dataset: { src: "https://cdn.example/a.mp4" },
+    loop: true,
+    muted: false,
+    addEventListener: (type, listener) => videoListeners.push({ listener, type }),
+    getBoundingClientRect: () => ({ height: 100, left: 0, top: 0, width: 200 }),
+    hasAttribute: () => false,
+  };
+  const html = {
+    querySelectorAll: (selector) => {
+      if (selector === ".chat-media-image img") return [image];
+      if (selector === ".chat-media-image video") return [video];
+      return [];
+    },
+  };
+
+  initChatMessage(html);
+
+  imageListeners[0].listener({ currentTarget: image });
+  assert.deepEqual(shares, [{ src: "https://cdn.example/a.png", settings: {} }]);
+  assert.equal(popouts, 0);
+
+  videoListeners[0].listener({
+    clientX: 10,
+    clientY: 10,
+    currentTarget: video,
+    preventDefault: () => {},
+    stopPropagation: () => {},
+  });
+  await new Promise((resolve) => setTimeout(resolve, 350));
+
+  assert.deepEqual(shares[1], { src: "https://cdn.example/a.mp4", settings: { loop: true, mute: false } });
+  assert.equal(popouts, 0);
+});
+
+test("players keep the built-in popout when Share Media is installed", (t) => {
+  const shares = [];
+  const api = { share: (src) => shares.push(src) };
+  installFoundry({ isGM: false, modules: new Map([["share-media", { active: true, api }]]) });
+  t.after(clearFoundry);
+
+  let popouts = 0;
+  globalThis.foundry = {
+    applications: {
+      apps: {
+        ImagePopout: class {
+          constructor() {
+            popouts += 1;
+          }
+          render() {}
+        },
+      },
+    },
+  };
+
+  assert.equal(getShareMediaApi(), api);
+  assert.equal(canShareWithShareMedia(), false);
+
+  const listeners = [];
+  const image = {
+    dataset: { src: "https://cdn.example/a.png" },
+    addEventListener: (type, listener) => listeners.push(listener),
+  };
+  initChatMessage({
+    querySelectorAll: (selector) => (selector === ".chat-media-image img" ? [image] : []),
+  });
+
+  listeners[0]({ currentTarget: image });
+
+  assert.deepEqual(shares, []);
+  assert.equal(popouts, 1);
+});
+
+test("Share Media is ignored when it is inactive or cannot share", (t) => {
+  installFoundry({ modules: new Map([["share-media", { active: false, api: { share: () => {} } }]]) });
+  t.after(clearFoundry);
+
+  assert.equal(getShareMediaApi(), undefined);
+  assert.equal(canShareWithShareMedia(), false);
+  assert.equal(shareWithShareMedia("https://cdn.example/a.png"), false);
+});
+
+test("a failing Share Media call falls back to the built-in popout", (t) => {
+  const api = {
+    share: () => {
+      throw new Error("share selector unavailable");
+    },
+  };
+  installFoundry({ modules: new Map([["share-media", { active: true, api }]]) });
+  t.after(clearFoundry);
+
+  assert.equal(canShareWithShareMedia(), true);
+  assert.equal(shareWithShareMedia("https://cdn.example/a.png"), false);
+  assert.equal(shareWithShareMedia(""), false);
+});
+
+test("a module without an API is not treated as Share Media", (t) => {
+  installFoundry({ modules: new Map([["share-media", { active: true }]]) });
+  t.after(clearFoundry);
+
+  assert.equal(getShareMediaApi(), undefined);
+  assert.equal(canShareWithShareMedia(), false);
 });
 
 test("unsupported files are skipped without touching the browser file reader", (t) => {

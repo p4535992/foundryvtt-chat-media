@@ -38,7 +38,14 @@
   "persistentStorage": false,
   "relationships": {
     "systems": [],
-    "requires": []
+    "requires": [],
+    "recommends": [
+      {
+        "id": "share-media",
+        "type": "module",
+        "reason": "Takes over the sharing of the images and videos rendered in chat, with popout, fullscreen, chat and scene modes."
+      }
+    ]
   },
   "socket": true,
   "library": false,
