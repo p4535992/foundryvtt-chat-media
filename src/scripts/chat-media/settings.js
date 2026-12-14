@@ -92,7 +92,7 @@ export function registerMediaSettings() {
     name: translationKey("gifToVideo"),
     hint: translationKey("gifToVideoHint"),
     type: Boolean,
-    default: false,
+    default: true,
     config: true,
   });
 
