@@ -2,6 +2,73 @@
 
 Vite builds the JavaScript runtime into the ES module that Foundry loads. Node.js runs the development tools.
 
+## README guidelines
+
+Keep the [Chat Media README](../README.md) focused on installation, permissions, media commands, uploads, settings and support for GMs and players. When updating the module or importing template changes, keep the source layout, development commands, changelog conventions and release process here. Record release history in [CHANGELOG.md](../CHANGELOG.md).
+
+## Local setup
+
+Use the Node 24 version selected by `.nvmrc`. From the repository root, install the locked dependencies.
+
+```sh
+nvm use
+npm ci
+```
+
+In a local clone, `npm ci` enables the pre-commit hook that formats staged files with Prettier. Copy `foundryconfig.example.json` to `foundryconfig.json` and set your local paths.
+
+Set `dataPath` to the **Data directory**, such as `/home/example/FoundryVTT/Data`, rather than the parent directory. The link command uses `Data/modules`; the launcher passes the parent to Foundry's `--dataPath` argument.
+
+```json
+{
+    "dataPath": "/home/example/FoundryVTT/Data",
+    "foundryUrl": "http://127.0.0.1:30000",
+    "vitePort": 30001,
+    "defaultVersion": "14",
+    "versions": {
+        "14": {
+            "entry": "/home/example/foundryvtt-14/main.js",
+            "args": []
+        }
+    }
+}
+```
+
+`entry` must identify the actual Node entry point in your installation. The launcher uses the current Node executable by default. Add `executable` to select a different Node installation, or specify a desktop executable and omit `entry` to launch the desktop application. A version profile can provide its own `dataPath` to keep test worlds separate. The launcher passes arguments directly to the child process without a shell.
+
+`foundryUrl` is the URL of the running Foundry server. It is used by the Vite proxy. `vitePort` is the local proxy port. These settings do not change Foundry's own listening port; configure Foundry or pass an appropriate argument in the version profile.
+
+```sh
+npm run dev
+npm run link
+npm run foundry -- --version 14
+```
+
+The first command builds the module. The second links `dist/<module-id>` into `Data/modules/<module-id>`. The third starts your configured Foundry installation. Enable the module in a development world.
+
+On Windows, the link command creates a directory junction. Running it again with the same target is harmless. It refuses to replace a real directory or silently repoint an existing link.
+
+## Rename a template copy
+
+Preview the changes with `--dry-run` before applying them.
+
+```sh
+npm run rename-module -- --id my-module --title "My Module" --version 14.0.0 --description "My Foundry module." --repository example/my-module --dry-run
+npm run rename-module -- --id my-module --title "My Module" --version 14.0.0 --description "My Foundry module." --repository example/my-module
+```
+
+The module id must begin with a lowercase letter and use lowercase letters, numbers, and hyphens. `--repository` accepts `owner/repository` or a GitHub HTTPS URL. If omitted, existing repository URLs are retained.
+
+The command targets exactly `src/module.json`, `package.json`, and `src/scripts/constants.js`, plus generated name/version/license metadata at the root of `package-lock.json`. `--version` synchronizes the three versions and version-specific release URLs. Each identity constant must have exactly one exported string-literal declaration; computed or missing declarations fail before files are written.
+
+Repository metadata changes only when `--repository` is supplied. The command preserves documentation, changelog history, upstream provenance, language source, styles, binary assets, pack data, and unrelated code. Language namespaces and CSS scoping follow the identity through the build. Review the three authored files and generated lock metadata, rebuild, and create the link for the new id. A release also needs its own manually curated changelog entry.
+
+## Manifest defaults
+
+The example module targets Foundry generation 14. `minimum`, `verified` and `maximum` are all `"14"`. The maximum prevents installation or activation on a later generation. When deriving a module, set verified compatibility according to your own runtime tests and review the upper limit on each Foundry upgrade.
+
+Keep `esmodules` pointed at the bundled entry point. Empty `scripts`, `packs`, `packFolders` and `media` arrays provide places to add resources. `persistentStorage` is false until a module needs a persistent package storage directory. The manifest includes repository, README, license, bug tracker and changelog URLs.
+
 ## Project layout
 
 | Source                          | Purpose                                                  | Built location                                    |
@@ -43,61 +110,101 @@ Keep runtime imports relative and use the `.js` extension. Read runtime identity
 
 `npm run tools:update` refreshes every listed file from the version pinned in `package.json` and fails when `node_modules` disagrees with that pin. `npm run check` runs the same comparison read-only, so a stale copy fails the build. Never edit the vendored files by hand: change the dependency version, reinstall, and rerun the script.
 
-## Local setup
+## Source structure
 
-Use Node 24 matching `.nvmrc`. Install the development dependencies using the package manager instructions in the README, then copy `foundryconfig.example.json` to `foundryconfig.json`.
+```text
+src/
+  module.json                 Package metadata and module identity
+  module.js                   Styles and lifecycle entry point
+  lang/
+    en.json                   English strings under __MODULE_ID__
+    it.json                   Italian strings under __MODULE_ID__
+    pt-BR.json                Portuguese (Brazil) strings under __MODULE_ID__
+    ru.json                   Russian strings under __MODULE_ID__
+  styles/
+    module.scss               Sass styles with injected $module-id
+  templates/
+    media-popout-dialog.hbs   Media popout dialog template
+    module-settings.hbs       Reusable settings template
+  assets/                     Module artwork and publisher media folders
+  scripts/
+    constants.js              Literal identity constants and derived paths
+    api.js                    ModuleApi class and readiness contract
+    module-registry.js        API attachment and guarded runtime socket alias
+    settings.js               Module settings registration and access
+    settings-reset.js         Settings reset helper
+    handlebars-helpers.js     Module-scoped Handlebars helper registry
+    logger.js                 Module-scoped diagnostics
+    types.js                  Shared JSDoc typedefs
+    wrappers.js               Optional libWrapper integration
+    socket/                   Native query service and optional socketlib proxy
+    hooks/                    init, setup, and ready registration
+    applications/
+      module-settings.js      ModuleSettingsApplication
+    chat-media/
+      settings.js             Media settings registration and access
+      hooks.js                Chat media hook registration
+      chat-log.js             Chat log integration
+      ui.js                   Chat sidebar UI integration
+      media-helper.js         Shared media helpers
+      components/             chat-message, chat-resolver, chat-sidebar, loader, upload-area, upload-button
+      processors/
+        file-processor.js     Paste, drop, upload, and queue pipeline
+        media-optimizer.js    WebP, WebM and OGG compression with safe fallbacks
+      share-media/
+        media-popout.js       Media popout dialog
+        share-media-bridge.js Optional Share Media hand-off
+      tools/                  Vendored browser tools, refreshed by npm run tools:update
+      utils/                  Shared utility helpers
+    lib/
+      libwrapper-shim.js      Attributed optional fallback
 
-Set `dataPath` to the **Data directory**, such as `/home/example/FoundryVTT/Data`, rather than the parent directory. The link command uses `Data/modules`; the launcher passes the parent to Foundry's `--dataPath` argument.
-
-```json
-{
-    "dataPath": "/home/example/FoundryVTT/Data",
-    "foundryUrl": "http://127.0.0.1:30000",
-    "vitePort": 30001,
-    "defaultVersion": "14",
-    "versions": {
-        "14": {
-            "entry": "/home/example/foundryvtt-14/main.js",
-            "args": []
-        }
-    }
-}
+build/                        Node.js development, build, and release scripts
+tests/                        Built-in Node test runner suites
+wiki/                         Configuration, development, runtime, and release guides
+.github/workflows/            Checks and explicit publication workflows
+CHANGELOG.md                  Dated version history
+foundryconfig.example.json    Portable local configuration example
+upstream.json                 Template file hashes and workflow action pins
+vite.config.js                JavaScript Vite configuration
 ```
 
-`entry` must identify the actual Node entry point in your installation. The launcher uses the current Node executable by default. Add `executable` to select a different Node installation, or specify a desktop executable and omit `entry` to launch the desktop application. A version profile can provide its own `dataPath` to keep test worlds separate. The launcher passes arguments directly to the child process without a shell.
+The manifest’s `esmodules` field tells Foundry to load the generated `module.js` entry. The package declares `main: "module.js"`.
 
-`foundryUrl` is the URL of the running Foundry server. It is used by the Vite proxy. `vitePort` is the local proxy port. These settings do not change Foundry's own listening port; configure Foundry or pass an appropriate argument in the version profile.
+The files in `src/scripts/chat-media/` handle chat commands, uploads, popouts and the optional Share Media integration. Make changes to chat behavior there.
 
-```sh
-npm run dev
-npm run link
-npm run foundry -- --version 14
-```
+The shared API, registry, settings, helpers, wrappers, sockets, hooks and applications come from `foundryvtt-module-template`. The `getStatus` query lives in `socket/handlers.js`. Check the shared files against the hashes in `upstream.json` with `npm run upstream:check` before editing them.
 
-The first command builds the module. The second links `dist/<module-id>` into `Data/modules/<module-id>`. The third starts your configured Foundry installation. Enable the module in a development world.
+## Development commands
 
-On Windows, the link command creates a directory junction. Running it again with the same target is harmless. It refuses to replace a real directory or silently repoint an existing link.
+Use the [build modes](#build-modes) guide for watch and hot reload behavior. The [types and API documentation](#types-and-api-documentation) section covers `npm run types`, `npm run types:check` and `npm run docs`.
 
-## Rename a template copy
+| Command                                                           | Purpose                                                              |
+| ----------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `npm run dev`                                                     | Create one development build with source maps.                       |
+| `npm run watch`                                                   | Rebuild while source and copied resources change.                    |
+| `npm run hot`                                                     | Start Vite's local proxy to the running Foundry server.              |
+| `npm run stage`                                                   | Create a staging build.                                              |
+| `npm run build`                                                   | Create the production distribution.                                  |
+| `npm run clean`                                                   | Clean managed build output while protecting live compendium data.    |
+| `npm run tools:update`                                            | Refresh the vendored browser tools from `node_modules`.              |
+| `npm run link`                                                    | Link the built module into the configured Foundry Data directory.    |
+| `npm run foundry -- --version 14`                                 | Launch a configured Foundry installation.                            |
+| `npm run rename-module -- --help`                                 | Show the identity-change options.                                    |
+| `npm run lint`                                                    | Check JavaScript and JSON/source conventions.                        |
+| `npm run format:check`                                            | Check formatting without changing files.                             |
+| `npm run format`                                                  | Format project text files.                                           |
+| `npm test`                                                        | Run behavioral tests with Node's built-in test runner.               |
+| `npm run verify:package`                                          | Validate a built module and its manifest paths.                      |
+| `npm run check`                                                   | Run lint, formatting, types, docs, tests, build, and package checks. |
+| `npm run release:prepare -- --tag 14.1.0 --repository OWNER/REPO` | Prepare release assets for the given version.                        |
+| `npm run upstream:check`                                          | Compare approved upstream files against the recorded baseline.       |
 
-Use explicit options; there is no interactive prompt:
+### Formatting
 
-```sh
-npm run rename-module -- --id my-module --title "My Module" --version 14.0.0 --description "My Foundry module." --repository example/my-module --dry-run
-npm run rename-module -- --id my-module --title "My Module" --version 14.0.0 --description "My Foundry module." --repository example/my-module
-```
+The Prettier configuration uses a 120-character print width, four-space default indentation, and two spaces for JavaScript, JSON, and YAML. Parser overrides cover stylesheets, HTML, and Handlebars, and the file patterns include `.yaml`, `.mjs`, and `.cjs`.
 
-The module id must begin with a lowercase letter and use lowercase letters, numbers, and hyphens. `--repository` accepts `owner/repository` or a GitHub HTTPS URL. If omitted, existing repository URLs are retained.
-
-The command targets exactly `src/module.json`, `package.json`, and `src/scripts/constants.js`, plus generated name/version/license metadata at the root of `package-lock.json`. `--version` synchronizes the three versions and version-specific release URLs. Each identity constant must have exactly one exported string-literal declaration; computed or missing declarations fail before files are written.
-
-Repository metadata changes only when `--repository` is supplied. The command preserves documentation, changelog history, upstream provenance, language source, styles, binary assets, pack data, and unrelated code. Language namespaces and CSS scoping follow the identity through the build. Review the three authored files and generated lock metadata, rebuild, and create the link for the new id. A release also needs its own manually curated changelog entry.
-
-## Manifest defaults
-
-The example module targets Foundry generation 14. `minimum`, `verified` and `maximum` are all `"14"`. The maximum prevents installation or activation on a later generation. When deriving a module, set verified compatibility according to your own runtime tests and review the upper limit on each Foundry upgrade.
-
-Keep `esmodules` pointed at the bundled entry point. Empty `scripts`, `packs`, `packFolders` and `media` arrays provide places to add resources. `persistentStorage` is false until a module needs a persistent package storage directory. The manifest includes repository, README, license, bug tracker and changelog URLs.
+EditorConfig uses the same indentation rules. Generated output, the npm lockfile, local configuration, and the attributed libWrapper fallback are excluded from formatting. Markdown documentation, including the changelog, is checked. Run `npm run format` before `npm run check` when you change project files.
 
 ## Build modes
 
@@ -189,3 +296,35 @@ Install the locked dependencies with `npm ci` before running the checks. When pa
 After dependencies are installed, verify that both development and production builds contain every manifest resource. In Foundry 14, open the settings application, change the client debug setting, reload, and repeat as a player. Verify the API and socket paths, caller policies, per-user results, and runtime manifest serialization described in the runtime guide. Check that repeated open/close cycles do not add duplicate listeners. For hot mode, test a CSS change and a JavaScript change separately. If adding packs, perform a real CLI pack/unpack round trip with stable document ids before releasing content.
 
 Run `npm run release:prepare -- --tag 14.1.0 --repository p4535992/foundryvtt-chat-media` for isolated preparation using an explicitly chosen version. The Create Release workflow requires that version as a manual input and validates the matching dated changelog entry; the three source identity versions must still agree with one another for development builds. See [releasing](releasing.md) for publication instructions. Preparing files locally does not publish a release or notify an external service.
+
+## Changelog
+
+Maintain [CHANGELOG.md](../CHANGELOG.md) for module users. Record meaningful changes grouped into `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, or `Security` as needed. Explain the user-visible result and include migration instructions when a change requires action.
+
+Keep `src/module.json`, `package.json`, and `MODULE_VERSION` in `src/scripts/constants.js` synchronized for regular development. Before publishing, move the applicable changes into a dated heading for the release version you intend to enter, such as `## [14.1.0] - 2026-12-14`. Keep the newest version first. The release tag must match that changelog entry, but it does not have to match the source metadata versions. A prerelease such as `14.0.1-beta.1` needs its own dated entry.
+
+## Distribution and release assets
+
+The build places the installable files under the module ID.
+
+```text
+dist/
+  chat-media/
+    module.json
+    module.js
+    styles/
+      module.css
+    lang/
+    templates/
+    assets/
+    wiki/
+    LICENSE
+    README.md
+    CHANGELOG.md
+```
+
+Source code, local configuration, build tools, and development dependencies are not part of the installable package. See [releasing](releasing.md) for the release preparation and publication steps.
+
+## Tracking template updates
+
+The module follows the [Foundry VTT module template](https://github.com/p4535992/foundryvtt-module-template). Run `npm run upstream:check` to compare the approved shared files against the recorded baseline, and read [upstream](upstream.md) before merging template changes.
