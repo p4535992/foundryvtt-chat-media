@@ -1,0 +1,55 @@
+{
+  "__MODULE_ID__": {
+    "uploadButtonTitle": "Carica un'immagine",
+    "unableToLoadImage": "Impossibile caricare l'immagine",
+    "uploadPermissions": "Non hai i permessi di caricamento",
+    "uploadTooLarge": "{name} pesa {size} e supera il limite di caricamento di {limit}, quindi non è stato caricato.",
+    "uploadReduced": "{name} è stato ridotto da {original} a {size}, sotto il limite di caricamento di {limit}.",
+    "uploadLocation": "Cartella di caricamento",
+    "uploadLocationHint": "[Richiede un aggiornamento della pagina] Dove devono essere caricate le immagini",
+    "maxUploadSize": "Dimensione massima di caricamento (MB)",
+    "maxUploadSizeHint": "Un media il cui risultato compresso supera ancora questo limite non viene caricato e il client riceve un avviso. Un file che la compressione porta sotto il limite viene caricato con una notifica. Imposta 0 per disattivare il limite.",
+    "uploadButton": "Pulsante di caricamento",
+    "uploadButtonHint": "[Richiede un aggiornamento della pagina] Mostra il pulsante di caricamento",
+    "gifToVideo": "Converti le GIF animate in WebM",
+    "gifToVideoHint": "Codifica i file GIF e APNG animati come video WebM, di solito più piccoli. La trasparenza viene appiattita e il file resta invariato quando la conversione fallisce o aumenta di dimensione.",
+    "videoAutoplay": "Riproduzione automatica dei video",
+    "videoAutoplayHint": "Avvia automaticamente i video quando compaiono in chat",
+    "videoLoop": "Ripetizione dei video",
+    "videoLoopHint": "Ripeti i video in modo continuo",
+    "videoMuted": "Video senza audio",
+    "videoMutedHint": "Avvia i video senza audio per impostazione predefinita",
+    "videoControls": "Controlli dei video",
+    "videoControlsHint": "Mostra i controlli del lettore video",
+    "Settings": {
+      "ReportIssue": "Segnala un problema",
+      "Debug": {
+        "Name": "Abilita il logging di debug",
+        "Hint": "Scrive messaggi aggiuntivi del modulo nella console di questo browser. Il debug globale degli hook di Foundry non cambia."
+      },
+      "Reset": {
+        "Name": "Ripristina i valori predefiniti",
+        "Label": "Ripristina le impostazioni predefinite",
+        "Confirm": "Ripristina le impostazioni",
+        "Cancel": "Annulla",
+        "Prompt": "Ripristinare le impostazioni visibili di questo modulo ai valori predefiniti? Le impostazioni del mondo valgono per tutti. Le impostazioni personali valgono per il tuo utente o browser. Salva le altre modifiche in sospeso prima di continuare."
+      }
+    },
+    "Application": {
+      "Title": "Impostazioni del modulo",
+      "Description": "Gestisci la diagnostica di questo modulo per il client corrente.",
+      "DebugLabel": "Logging di debug",
+      "Enabled": "Attivo",
+      "Disabled": "Disattivo",
+      "EnableDebug": "Abilita il logging di debug",
+      "DisableDebug": "Disabilita il logging di debug",
+      "Note": "Salvato per questo client."
+    },
+    "Warnings": {
+      "LibWrapperFallback": "Questo modulo sta usando il fallback di base di libWrapper. Abilita il modulo libWrapper per migliorare la compatibilità con gli altri moduli."
+    },
+    "Errors": {
+      "Operation": "{operation}: operazione non riuscita. Controlla la console del browser per i dettagli."
+    }
+  }
+}

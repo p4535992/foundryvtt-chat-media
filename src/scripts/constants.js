@@ -8,7 +8,7 @@ export const MODULE_ID = "chat-media";
 /** Display name used in application windows. */
 export const MODULE_TITLE = "Chat Media";
 /** Source version validated against the manifest. */
-export const MODULE_VERSION = "14.0.1";
+export const MODULE_VERSION = "14.1.0";
 /** Base path for resources served by this module. */
 export const MODULE_PATH = `modules/${MODULE_ID}`;
 

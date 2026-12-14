@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [14.1.0] - 2026-12-14
+
 ### Added
 
 - Compressed every media file queued for a chat message before the upload: images are re-encoded to WebP with the native canvas encoder, keeping the alpha channel, and videos are transcoded to WebM through WebCodecs through the `mediabunny` package.
@@ -14,6 +16,7 @@
 - Added an optional integration with the [Share Media](https://github.com/mech-tools/share-media) module: when it is active, a Gamemaster who clicks an image or a video in a chat message opens its share selector (popout, fullscreen, chat or scene, to everyone or to a selection) instead of the built-in popout, while players, worlds without the module and failing share calls keep the built-in popout. The loop and mute state of the clicked video is passed to the share form.
 - Declared `share-media` in the `relationships.recommends` list of `src/module.json`, so the add-on browser reports the optional integration.
 - Added the _Maximum upload size_ world setting, 5 MB by default, which refuses a media whose compressed result is still larger than the limit and warns the client; a file that the compression brings under the limit is uploaded with a notice, and `0` disables the limit.
+- Added the Italian localization in `src/lang/it.json`, covering the media settings, the upload notices and the module diagnostics, and declared it in the manifest `languages` list.
 
 ### Changed
 

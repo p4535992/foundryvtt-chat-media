@@ -79,6 +79,7 @@ src/
   module.js                   Styles and lifecycle entry point
   lang/
     en.json                   English strings under __MODULE_ID__
+    it.json                   Italian strings under __MODULE_ID__
     pt-BR.json                Portuguese (Brazil) strings under __MODULE_ID__
   styles/
     module.scss               Sass styles with injected $module-id
@@ -154,7 +155,7 @@ Generate declarations from the annotated JavaScript sources with `npm run types`
 | `npm test`                                                        | Run behavioral tests with Node's built-in test runner.               |
 | `npm run verify:package`                                          | Validate a built module and its manifest paths.                      |
 | `npm run check`                                                   | Run lint, formatting, types, docs, tests, build, and package checks. |
-| `npm run release:prepare -- --tag 14.0.1 --repository OWNER/REPO` | Prepare release assets for the given version.                        |
+| `npm run release:prepare -- --tag 14.1.0 --repository OWNER/REPO` | Prepare release assets for the given version.                        |
 | `npm run upstream:check`                                          | Compare approved upstream files against the recorded baseline.       |
 
 In hot mode, CSS can update without a page reload. JavaScript and other module resources use a full reload so lifecycle hooks and wrappers are not registered twice. Ordinary watch mode updates the output on disk; reload Foundry to load the rebuilt JavaScript.
@@ -169,7 +170,7 @@ EditorConfig uses the same indentation rules. Generated output, the npm lockfile
 
 Maintain [CHANGELOG.md](CHANGELOG.md) for module users. Record meaningful changes grouped into `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, or `Security` as needed. Explain the user-visible result and include migration instructions when a change requires action.
 
-Keep `src/module.json`, `package.json`, and `MODULE_VERSION` in `src/scripts/constants.js` synchronized for regular development. Before publishing, move the applicable changes into a dated heading for the release version you intend to enter, such as `## [14.0.1] - 2026-12-13`. Keep the newest version first. The release tag must match that changelog entry, but it does not have to match the source metadata versions. A prerelease such as `14.0.1-beta.1` needs its own dated entry.
+Keep `src/module.json`, `package.json`, and `MODULE_VERSION` in `src/scripts/constants.js` synchronized for regular development. Before publishing, move the applicable changes into a dated heading for the release version you intend to enter, such as `## [14.1.0] - 2026-12-14`. Keep the newest version first. The release tag must match that changelog entry, but it does not have to match the source metadata versions. A prerelease such as `14.0.1-beta.1` needs its own dated entry.
 
 ## Distribution and release assets
 
