@@ -3,8 +3,6 @@
  * @module
  */
 
-/** @import { JQuery } from "../types.js" */
-
 import { initChatSidebar } from "./components/chat-sidebar.js";
 import { initUploadArea } from "./components/upload-area.js";
 import { initUploadButton } from "./components/upload-button.js";
@@ -26,10 +24,9 @@ function initializeChat() {
   const parent = chatMessage.closest("#sidebar") || chatMessage.parentElement?.parentElement;
   if (!parent) return false;
 
-  const jqueryParent = $(parent);
-  initUploadArea(jqueryParent);
-  initUploadButton(jqueryParent);
-  initChatSidebar(jqueryParent);
+  initUploadArea(parent);
+  initUploadButton(parent);
+  initChatSidebar(parent);
   return true;
 }
 

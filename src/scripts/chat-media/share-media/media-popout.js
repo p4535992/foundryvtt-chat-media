@@ -4,8 +4,7 @@
  */
 
 import { MODULE_PATH } from "../../constants.js";
-import { getVideoType, isVideo } from "../media-helper.js";
-import { getMediaSetting } from "../settings.js";
+import { getVideoSettings, getVideoType, isVideo } from "../media-helper.js";
 
 /**
  * Foundry image popout implementation available on the running build.
@@ -51,45 +50,15 @@ export default class MediaPopout extends ImagePopoutImpl {
     if (this.video) {
       data.video = data.image;
 
-      data.isLoop = getMediaSetting("videoLoop");
-      data.isMuted = getMediaSetting("videoMuted");
-      data.autoplay = getMediaSetting("videoAutoplay");
-      data.controls = getMediaSetting("videoControls");
+      const { autoplay, loop, muted, controls } = getVideoSettings();
+      data.isLoop = loop;
+      data.isMuted = muted;
+      data.autoplay = autoplay;
+      data.controls = controls;
 
       data.videoType = getVideoType(data.video);
     }
 
     return data;
-  }
-
-  /**
-   * Create a new media popout and display it.
-   * @param {string} url
-   * @param {string} [title]
-   * @param {boolean} [loop]
-   * @param {boolean} [mute]
-   * @returns {void}
-   */
-  static _handleShareMedia(url, title = "", loop = false, mute = true) {
-    const mediaPopout = new this(url, {
-      title,
-      shareable: false,
-      editable: false,
-    }).render({ force: true });
-
-    // Apply the playback options once the rendered video element exists.
-    if (mediaPopout.video) {
-      setTimeout(() => {
-        const video = mediaPopout.element?.querySelector("video");
-        if (!video) return;
-        video.loop = loop;
-        video.muted = mute;
-        video.onended = loop ? null : () => mediaPopout.close(true);
-        video.play().catch(() => {
-          video.muted = true;
-          void video.play();
-        });
-      }, 250);
-    }
   }
 }

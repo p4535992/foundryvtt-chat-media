@@ -1,5 +1,5 @@
 /**
- * Exercise the chat media initialization guards with a minimal jQuery stand-in.
+ * Exercise the chat media initialization guards with a minimal DOM stand-in.
  * @module
  */
 
@@ -11,66 +11,149 @@ import { initializeChatMediaUi } from "../src/scripts/chat-media/ui.js";
 import { MODULE_ID } from "../src/scripts/constants.js";
 
 /**
- * Build a jQuery-like collection that records the calls made through it.
- * @param {object[]} [elements]
- * @param {{label: string, method: string}[]} [calls]
- * @param {string} [label]
- * @returns {any}
+ * Check whether an element matches one simple selector token.
+ * @param {any} element
+ * @param {string} token
+ * @returns {boolean}
  */
-function fakeCollection(elements = [], calls = [], label = "collection") {
-  const collection = [...elements];
-  const record =
-    (method) =>
-    (...args) => {
-      calls.push({ args, label, method });
-      return collection;
-    };
-  collection.before = record("before");
-  collection.after = record("after");
-  collection.append = record("append");
-  collection.on = record("on");
-  collection.trigger = record("trigger");
-  collection.addClass = record("addClass");
-  collection.removeClass = record("removeClass");
-  collection.remove = record("remove");
-  collection.removeAttr = record("removeAttr");
-  collection.focus = record("focus");
-  collection.animate = record("animate");
-  collection.find = () => fakeCollection();
-  collection.each = () => collection;
-  collection.attr = () => undefined;
-  collection.height = () => 0;
-  return collection;
+function matchesToken(element, token) {
+  if (token.startsWith("#")) return element.id === token.slice(1);
+  if (token.startsWith(".")) return String(element.className).split(/\s+/u).includes(token.slice(1));
+  return element.tagName === token.toUpperCase();
 }
 
 /**
- * Install a fake sidebar, document, jQuery, Hooks, and Foundry globals.
- * @returns {{calls: {label: string, method: string}[], hooks: string[], registry: Map<string, any>}}
+ * List every descendant of an element.
+ * @param {any} element
+ * @returns {any[]}
+ */
+function descendants(element) {
+  return element.children.flatMap((child) => [child, ...descendants(child)]);
+}
+
+/**
+ * Resolve a descendant selector, supporting the space-separated form used by the module.
+ * @param {any} root
+ * @param {string} selector
+ * @returns {any | null}
+ */
+function findIn(root, selector) {
+  let current = [root];
+
+  for (const token of selector.trim().split(/\s+/u)) {
+    const next = [];
+    for (const node of current) {
+      for (const candidate of descendants(node)) {
+        if (matchesToken(candidate, token) && !next.includes(candidate)) next.push(candidate);
+      }
+    }
+    current = next;
+    if (!current.length) return null;
+  }
+
+  return current[0] ?? null;
+}
+
+/**
+ * Create a DOM element stand-in that records children, listeners and attributes.
+ * @param {string} tagName
+ * @returns {any}
+ */
+function createElement(tagName) {
+  const classes = new Set();
+
+  const element = {
+    tagName: tagName.toUpperCase(),
+    id: "",
+    dataset: {},
+    attributes: {},
+    children: [],
+    listeners: [],
+    insertedBefore: [],
+    removed: false,
+    clicked: 0,
+    focused: false,
+    scrollLeft: 0,
+    get className() {
+      return [...classes].join(" ");
+    },
+    set className(value) {
+      classes.clear();
+      for (const name of String(value).split(/\s+/u)) {
+        if (name) classes.add(name);
+      }
+    },
+    classList: {
+      add: (...names) => names.forEach((name) => classes.add(name)),
+      remove: (...names) => names.forEach((name) => classes.delete(name)),
+      contains: (name) => classes.has(name),
+    },
+    append: (...nodes) => {
+      for (const node of nodes) {
+        node.parent = element;
+        element.children.push(node);
+      }
+    },
+    before: (node) => {
+      element.insertedBefore.push(node);
+      node.parent = element.parent ?? null;
+      const siblings = element.parent?.children;
+      if (!siblings) return;
+      const index = siblings.indexOf(element);
+      siblings.splice(index < 0 ? siblings.length : index, 0, node);
+    },
+    closest: (selector) => {
+      let node = element.parent ?? null;
+      while (node) {
+        if (matchesToken(node, selector)) return node;
+        node = node.parent ?? null;
+      }
+      return null;
+    },
+    remove: () => {
+      element.removed = true;
+    },
+    addEventListener: (type, handler) => element.listeners.push({ type, handler }),
+    setAttribute: (name, value) => {
+      element.attributes[name] = value;
+    },
+    removeAttribute: (name) => {
+      delete element.attributes[name];
+    },
+    click: () => {
+      element.clicked += 1;
+    },
+    focus: () => {
+      element.focused = true;
+    },
+    querySelector: (selector) => findIn(element, selector),
+    querySelectorAll: (selector) => descendants(element).filter((candidate) => matchesToken(candidate, selector)),
+  };
+
+  return element;
+}
+
+/**
+ * Install a fake sidebar, document, Hooks, and Foundry globals.
+ * @returns {{chatMessage: any, controls: any, hooks: string[], sidebar: any}}
  */
 function installChatDom() {
-  const calls = [];
   const hooks = [];
-  const registry = new Map();
-  const textArea = { addEventListener: () => {} };
-  const sidebarElement = {
-    closest: () => sidebarElement,
-    querySelector: (selector) => (selector === "#chat-message" ? textArea : null),
-  };
-  const sidebar = fakeCollection([sidebarElement], calls, "sidebar");
-  sidebar.find = (selector) => registry.get(selector) ?? fakeCollection([], calls, selector);
-  registry.set("#chat-message", fakeCollection([textArea], calls, "#chat-message"));
-  registry.set("#roll-privacy", fakeCollection([{}], calls, "#roll-privacy"));
-  registry.set("#chat-media-chat-upload-area", fakeCollection([], calls, "#chat-media-chat-upload-area"));
+  const chatMessage = createElement("prose-mirror");
+  chatMessage.id = "chat-message";
+  const controls = createElement("div");
+  controls.className = "control-buttons";
+  const chatControls = createElement("div");
+  chatControls.id = "chat-controls";
+  chatControls.append(controls);
+  const sidebar = createElement("section");
+  sidebar.id = "sidebar";
+  sidebar.append(chatControls);
+  sidebar.append(chatMessage);
 
-  globalThis.document = { querySelector: (selector) => (selector === "#chat-message" ? sidebarElement : null) };
-  globalThis.$ = (value) => {
-    if (value === sidebarElement) return sidebar;
-    if (typeof value !== "string") return fakeCollection([value], calls, "node");
-    const element = { addEventListener: () => {} };
-    if (value.includes('id="chat-media-chat-upload-area"')) {
-      registry.set("#chat-media-chat-upload-area", fakeCollection([element], calls, "#chat-media-chat-upload-area"));
-    }
-    return fakeCollection([element], calls, "created");
+  globalThis.document = {
+    createElement,
+    querySelector: (selector) => (selector === "#chat-message" ? chatMessage : null),
   };
   globalThis.Hooks = { on: (name) => hooks.push(name) };
   globalThis.game = {
@@ -80,23 +163,21 @@ function installChatDom() {
     settings: { get: (namespace, key) => (namespace === MODULE_ID && key === "uploadButton" ? true : undefined) },
   };
   globalThis.ui = { notifications: { warn: () => {} } };
-  return { calls, hooks, registry };
+
+  return { chatMessage, controls, hooks, sidebar };
 }
 
 /** Remove the globals installed for a test. */
 function clearChatDom() {
   delete globalThis.document;
-  delete globalThis.$;
   delete globalThis.Hooks;
   delete globalThis.game;
   delete globalThis.ui;
 }
 
 test("the message hook is registered once even when the sidebar helper runs again", (t) => {
-  const { hooks } = installChatDom();
+  const { hooks, sidebar } = installChatDom();
   t.after(clearChatDom);
-  const textArea = { addEventListener: () => {} };
-  const sidebar = fakeCollection([{ querySelector: () => textArea }]);
 
   initChatSidebar(sidebar);
   initChatSidebar(sidebar);
@@ -105,28 +186,36 @@ test("the message hook is registered once even when the sidebar helper runs agai
 });
 
 test("the upload area is inserted once even when the sidebar is prepared again", (t) => {
-  const { calls, registry } = installChatDom();
+  const { chatMessage, sidebar } = installChatDom();
   t.after(clearChatDom);
-  const sidebar = fakeCollection([{}], calls, "sidebar");
-  sidebar.find = (selector) => registry.get(selector) ?? fakeCollection([], calls, selector);
 
   initUploadArea(sidebar);
   initUploadArea(sidebar);
 
-  assert.equal(calls.filter((call) => call.method === "before").length, 1);
-  assert.equal(registry.get("#chat-media-chat-upload-area")[0] !== undefined, true);
+  const inserted = chatMessage.insertedBefore.filter((node) => node.id === "chat-media-chat-upload-area");
+  assert.equal(inserted.length, 1);
 });
 
 test("the chat controls initialize once per client", (t) => {
-  const { calls } = installChatDom();
+  const { chatMessage, controls, sidebar } = installChatDom();
   t.after(clearChatDom);
 
   initializeChatMediaUi();
-  const callsAfterFirstRender = calls.length;
+  const listenersAfterFirstRender = chatMessage.listeners.length;
+  const controlsAfterFirstRender = controls.children.length;
   initializeChatMediaUi();
 
-  assert.equal(calls.length, callsAfterFirstRender);
-  assert.equal(calls.filter((call) => call.method === "before").length, 1);
-  assert.equal(calls.filter((call) => call.label === "#roll-privacy" && call.method === "append").length, 2);
-  assert.equal(calls.filter((call) => call.method === "on").length >= 2, true);
+  assert.equal(chatMessage.listeners.length, listenersAfterFirstRender);
+  assert.equal(controls.children.length, controlsAfterFirstRender);
+  assert.equal(chatMessage.insertedBefore.filter((node) => node.id === "chat-media-chat-upload-area").length, 1);
+  assert.equal(
+    controls.children.some((child) => child.id === "chat-media-upload-image"),
+    true,
+  );
+  assert.equal(
+    controls.children.some((child) => child.id === "chat-media-upload-image-hidden-input"),
+    true,
+  );
+  assert.equal(chatMessage.listeners.filter((listener) => listener.type === "keyup").length, 1);
+  assert.equal(Boolean(sidebar.querySelector("#chat-media-chat-upload-area")), true);
 });

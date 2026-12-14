@@ -4,9 +4,8 @@
  */
 
 import { MODULE_ID } from "../../constants.js";
-import { getVideoType } from "../media-helper.js";
+import { getVideoType, videoAttributes } from "../media-helper.js";
 import { i18n } from "../utils/utils.js";
-import { getMediaSetting } from "../settings.js";
 
 /*
  * Cautious Gamemasters Pack
@@ -221,10 +220,7 @@ export class ChatResolver {
     }
 
     // Get settings for video attributes
-    const autoplay = getMediaSetting("videoAutoplay");
-    const loop = getMediaSetting("videoLoop");
-    const muted = getMediaSetting("videoMuted");
-    const controls = getMediaSetting("videoControls");
+    const attributes = videoAttributes();
 
     const videos = collectSources(
       message,
@@ -240,7 +236,7 @@ export class ChatResolver {
       videoTemplate =
         videoTemplate +
         `<div class="chat-media-image">
-				<video class="chat-media-video" data-src="${src}" src="${src}"${autoplay ? " autoplay" : ""}${loop ? " loop" : ""}${muted ? " muted" : ""}${controls ? " controls" : ""}>
+				<video class="chat-media-video" data-src="${src}" src="${src}"${attributes}>
 				<source src="${src}" type="${getVideoType(src)}">
 			</video>
 			</div>`;

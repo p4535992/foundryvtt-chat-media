@@ -77,10 +77,10 @@ function clearFoundry() {
 }
 
 /**
- * Build a minimal sidebar stand-in for the jQuery wrappers.
- * @returns {{find: () => {addClass: () => void}}}
+ * Build a minimal sidebar stand-in for the DOM helpers.
+ * @returns {{querySelector: () => null}}
  */
-const fakeSidebar = () => ({ find: () => ({ addClass: () => {} }) });
+const fakeSidebar = () => ({ querySelector: () => null });
 
 test("media sources are classified by extension, including query strings and fragments", () => {
   for (const source of ["clip.mp4", "CLIP.MP4", "clip.webm", "clip.m4v", "clip.ogv"]) {

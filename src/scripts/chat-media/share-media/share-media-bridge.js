@@ -6,7 +6,7 @@
 import { logger } from "../../logger.js";
 
 /** Id of the optional module that takes over the sharing of chat media. */
-export const SHARE_MEDIA_MODULE_ID = "share-media";
+const SHARE_MEDIA_MODULE_ID = "share-media";
 
 /**
  * Public surface of the Share Media API used by this module.
@@ -26,15 +26,18 @@ export const getShareMediaApi = () => {
 };
 
 /**
- * Check whether this client can hand a chat media source to Share Media.
+ * Check whether this client may hand a source to the supplied API.
  * Share Media shares images and videos only, and its API is Gamemaster-only.
+ * @param {ShareMediaApi | undefined} api
  * @returns {boolean}
  */
-export const canShareWithShareMedia = () => {
-  const api = getShareMediaApi();
+const canShare = (api) => Boolean(api && typeof api.share === "function" && globalThis.game?.user?.isGM);
 
-  return Boolean(api && typeof api.share === "function" && globalThis.game?.user?.isGM);
-};
+/**
+ * Check whether this client can hand a chat media source to Share Media.
+ * @returns {boolean}
+ */
+export const canShareWithShareMedia = () => canShare(getShareMediaApi());
 
 /**
  * Open the Share Media selector for a chat media source.
@@ -44,7 +47,7 @@ export const canShareWithShareMedia = () => {
  */
 export const shareWithShareMedia = (src, settings = {}) => {
   const api = getShareMediaApi();
-  if (!src || !api || typeof api.share !== "function" || !globalThis.game?.user?.isGM) return false;
+  if (!src || !canShare(api)) return false;
 
   try {
     Promise.resolve(api.share(src, { ...settings })).catch((error) => {

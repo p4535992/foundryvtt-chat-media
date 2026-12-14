@@ -3,14 +3,11 @@
  * @module
  */
 
-/** @import { JQuery } from "../../types.js" */
-
-import { find, on } from "../utils/jquery-wrappers.js";
 import { getImageQueue, processDropAndPasteImages, removeAllFromQueue } from "../processors/file-processor.js";
 import { i18n } from "../utils/utils.js";
 import { logger } from "../../logger.js";
 import { getUploadingStates } from "./loader.js";
-import { getMediaSetting } from "../settings.js";
+import { videoAttributes } from "../media-helper.js";
 
 let hookIsHandlingTheMessage = false;
 let eventIsHandlingTheMessage = false;
@@ -32,13 +29,10 @@ const imageTemplate = (imageProps) => {
   }
 
   if (isVideo) {
-    const autoplay = getMediaSetting("videoAutoplay");
-    const loop = getMediaSetting("videoLoop");
-    const muted = getMediaSetting("videoMuted");
-    const controls = getMediaSetting("videoControls");
+    const attributes = videoAttributes();
 
     return `<div class="chat-media-image">
-  <video class="chat-media-video" data-src="${imageProps.imageSrc}" src="${imageProps.imageSrc}"${autoplay ? " autoplay" : ""}${loop ? " loop" : ""}${muted ? " muted" : ""}${controls ? " controls" : ""}>
+  <video class="chat-media-video" data-src="${imageProps.imageSrc}" src="${imageProps.imageSrc}"${attributes}>
     <source src="${imageProps.imageSrc}" type="${imageProps.type}">
   </video></div>`;
   }
@@ -61,7 +55,7 @@ const messageTemplate = (imageQueue) => {
 
 /**
  * Prepend the queued media to a message that is about to be created.
- * @param {JQuery} sidebar
+ * @param {HTMLElement} sidebar
  * @returns {(chatMessage: object, userOptions: object, messageOptions: object) => void}
  */
 export const preCreateChatMessageHandler = (sidebar) => (chatMessage, userOptions, messageOptions) => {
@@ -90,8 +84,8 @@ export const preCreateChatMessageHandler = (sidebar) => (chatMessage, userOption
 
 /**
  * Send a media-only message when the chat input is submitted with queued files.
- * @param {JQuery} sidebar
- * @returns {(event: JQuery.KeyboardEvent) => Promise<void>}
+ * @param {HTMLElement} sidebar
+ * @returns {(event: KeyboardEvent) => Promise<void>}
  */
 const emptyChatEventHandler = (sidebar) => async (event) => {
   if (hookIsHandlingTheMessage || (event.code !== "Enter" && event.code !== "NumpadEnter") || event.shiftKey) return;
@@ -118,8 +112,8 @@ const emptyChatEventHandler = (sidebar) => async (event) => {
 
 /**
  * Queue the media carried by a paste or drop event.
- * @param {JQuery} sidebar
- * @returns {(event: {type?: string, originalEvent?: Event}) => Promise<void>}
+ * @param {HTMLElement} sidebar
+ * @returns {(event: Event) => Promise<void>}
  */
 const pasteAndDropEventHandler = (sidebar) => async (event) => {
   if (processingDropOrPaste) {
@@ -131,19 +125,18 @@ const pasteAndDropEventHandler = (sidebar) => async (event) => {
   logger.debug("Paste or drop event triggered.", event.type, event);
 
   try {
-    const originalEvent = event.originalEvent || event;
-    const eventData = originalEvent.clipboardData || originalEvent.dataTransfer;
+    const eventData = event.clipboardData || event.dataTransfer;
 
-    logger.debug("Paste or drop event data received.", { originalEvent, eventData });
+    logger.debug("Paste or drop event data received.", { event, eventData });
 
     if (!eventData) {
       logger.debug("The paste or drop event carried no data.");
       return;
     }
 
-    if (originalEvent.type === "drop") {
-      originalEvent.preventDefault();
-      originalEvent.stopPropagation();
+    if (event.type === "drop") {
+      event.preventDefault();
+      event.stopPropagation();
     }
 
     await processDropAndPasteImages(eventData, sidebar);
@@ -154,7 +147,7 @@ const pasteAndDropEventHandler = (sidebar) => async (event) => {
 
 /**
  * Attach the media handlers to the chat input of the sidebar.
- * @param {JQuery} sidebar
+ * @param {HTMLElement} sidebar
  * @returns {void}
  */
 export const initChatSidebar = (sidebar) => {
@@ -165,36 +158,32 @@ export const initChatSidebar = (sidebar) => {
 
   logger.debug("Initializing the chat sidebar handlers.", { sidebar });
 
-  const sidebarElement = sidebar[0] || sidebar;
-  const textArea = sidebarElement.querySelector ? sidebarElement.querySelector("#chat-message") : null;
-  const chatMessage = textArea ? $(textArea) : find("#chat-message", sidebar);
+  const chatMessage = sidebar.querySelector("#chat-message");
 
-  if (!chatMessage || !chatMessage[0]) {
+  if (!chatMessage) {
     logger.warn("Could not find the #chat-message element for the drag and drop handlers.");
     return;
   }
 
-  const textAreaElement = chatMessage[0];
+  chatMessage.addEventListener("keyup", emptyChatEventHandler(sidebar));
 
-  on(chatMessage, "keyup", emptyChatEventHandler(sidebar));
-
-  textAreaElement.addEventListener("paste", (event) => {
+  chatMessage.addEventListener("paste", (event) => {
     logger.debug("Native paste event.", event);
-    void pasteAndDropEventHandler(sidebar)({ originalEvent: event });
+    void pasteAndDropEventHandler(sidebar)(event);
   });
 
-  textAreaElement.addEventListener("drop", (event) => {
+  chatMessage.addEventListener("drop", (event) => {
     logger.debug("Native drop event.", event);
     event.preventDefault();
-    void pasteAndDropEventHandler(sidebar)({ originalEvent: event });
+    void pasteAndDropEventHandler(sidebar)(event);
   });
 
-  textAreaElement.addEventListener("dragover", (event) => {
+  chatMessage.addEventListener("dragover", (event) => {
     event.preventDefault();
     event.stopPropagation();
   });
 
-  textAreaElement.addEventListener("dragenter", (event) => {
+  chatMessage.addEventListener("dragenter", (event) => {
     event.preventDefault();
     event.stopPropagation();
   });

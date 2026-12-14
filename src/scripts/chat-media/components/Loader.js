@@ -3,43 +3,41 @@
  * @module
  */
 
-/** @import { JQuery } from "../../types.js" */
-
-import { append, attr, create, find, focus, remove, removeAttr } from "../utils/jquery-wrappers.js";
-
 /**
  * Disable or re-enable the chat input.
- * @param {JQuery} chat
- * @param {boolean} toggle
+ * @param {HTMLElement | null} chat
+ * @param {boolean} enabled
  * @returns {void}
  */
-const toggleChat = (chat, toggle) => {
-  if (!toggle) {
-    attr(chat, "disabled", true);
+const toggleChat = (chat, enabled) => {
+  if (!chat) return;
+  if (!enabled) {
+    chat.setAttribute("disabled", "disabled");
     return;
   }
-  removeAttr(chat, "disabled");
-  focus(chat);
+  chat.removeAttribute("disabled");
+  chat.focus?.();
 };
 
 /**
  * Show or hide the upload spinner inside the chat form.
- * @param {JQuery} chatForm
- * @param {boolean} toggle
+ * @param {HTMLElement} chatForm
+ * @param {boolean} enabled
  * @returns {void}
  */
-const toggleSpinner = (chatForm, toggle) => {
+const toggleSpinner = (chatForm, enabled) => {
   const spinnerId = "chat-media-spinner";
-  const spinner = find(`#${spinnerId}`, chatForm);
+  const spinner = chatForm.querySelector(`#${spinnerId}`);
 
-  if (!toggle && spinner[0]) {
-    remove(spinner);
+  if (!enabled) {
+    spinner?.remove();
     return;
   }
 
-  if (toggle && !spinner[0]) {
-    const newSpinner = create(`<div id="${spinnerId}"></div>`);
-    append(chatForm, newSpinner);
+  if (!spinner) {
+    const newSpinner = document.createElement("div");
+    newSpinner.id = spinnerId;
+    chatForm.append(newSpinner);
   }
 };
 
@@ -52,23 +50,22 @@ const toggleSpinner = (chatForm, toggle) => {
 
 /**
  * Create the busy-state controls for the chat sidebar.
- * @param {JQuery} sidebar
+ * @param {HTMLElement} sidebar
  * @returns {UploadingStates}
  */
 export const getUploadingStates = (sidebar) => {
-  const chatForm = sidebar;
-  const chat = find("#chat-message", sidebar);
+  const chat = sidebar.querySelector("#chat-message");
 
   return {
     /** Enter the uploading state. */
     on() {
       toggleChat(chat, false);
-      toggleSpinner(chatForm, true);
+      toggleSpinner(sidebar, true);
     },
     /** Leave the uploading state. */
     off() {
       toggleChat(chat, true);
-      toggleSpinner(chatForm, false);
+      toggleSpinner(sidebar, false);
     },
   };
 };

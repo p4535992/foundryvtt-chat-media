@@ -23,14 +23,21 @@
 - Registered the chat media preferences one by one in `src/scripts/chat-media/settings.js`, replacing the shared definition array and the internal `getMediaSettings`/`MEDIA_SETTING_KEYS` helpers with the explicit `game.settings.register` calls used by the sibling modules.
 - Renamed the shared media helpers from `src/scripts/chat-media/lib/lib.js` to `src/scripts/chat-media/media-helper.js` and updated every importer.
 - Moved `mediabunny` and `@jsquash/webp` to `devDependencies`, because only the vendoring script reads the installed packages.
+- Centralized the video playback preferences in `getVideoSettings()` and `videoAttributes()` in `src/scripts/chat-media/media-helper.js`, so the chat command, the sidebar preview, the upload preview and the popout read the four settings once instead of four times each.
+- Returned a copy of the queued media from `getImageQueue()`, so callers can no longer mutate the upload queue by accident.
+- Rewrote the chat controls on the native DOM API: the upload area, the upload button, the upload spinner, the preview strip and the drag-and-drop handlers now use `querySelector`, `append`, `before`, `classList` and `addEventListener` instead of the jQuery collection returned by Foundry, so the module no longer depends on the undeclared global `$`.
 
 ### Fixed
 
 - Fixed the player client failing its `ready` initialization when the upload folder was missing: `createUploadFolder` now skips clients without the upload permission and logs a failed folder creation instead of throwing from the ready hook.
+- Fixed the upload button never appearing on Foundry 13 and 14: the button and its hidden file input are now appended to `#chat-controls .control-buttons`, because the `#roll-privacy` anchor used before no longer exists, and they fall back to the legacy anchor and then to the chat input.
 
 ### Removed
 
 - Removed the vendored `src/scripts/browser-image-compression/` bundle together with its ESLint, Prettier, TypeScript and TypeDoc exclusions.
+- Removed the unused `MediaPopout._handleShareMedia` entry point, which the Share Media bridge replaced, and the unused `after`, `each` and `scrollBottom` jQuery helpers.
+- Removed `src/scripts/chat-media/utils/jquery-wrappers.js`, whose pass-through helpers the native DOM calls replaced.
+- Removed the commented-out `SaveValueType` typedef and the unused `isFileDocument`, `isFileFont` and `isFile3D` sketches from `file-processor.js`.
 
 ## [14.0.1] - 2026-12-13
 

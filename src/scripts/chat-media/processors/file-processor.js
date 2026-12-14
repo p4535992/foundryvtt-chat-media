@@ -3,22 +3,12 @@
  * @module
  */
 
-/** @import { JQuery } from "../../types.js" */
-
 import { ORIGIN_FOLDER, randomString, i18n, userCanUpload } from "../utils/utils.js";
-import { addClass, append, create, find, on, remove, removeClass } from "../utils/jquery-wrappers.js";
 import { getFileExtension, optimizeMediaFile } from "./media-optimizer.js";
 import { getUploadingStates } from "../components/loader.js";
 import { logger } from "../../logger.js";
 import { getMediaSetting } from "../settings.js";
-
-// export const SaveValueType = {
-// 	type = "";
-// 	name = "";
-// 	file = new File;
-// 	imageSrc | ArrayBuffer;
-// 	id;
-// };
+import { videoAttributes } from "../media-helper.js";
 
 const RESTRICTED_DOMAINS = ["static.wikia"];
 
@@ -72,45 +62,32 @@ const isFileAudio = (file) => {
   return audioExtensions.includes(extension) || Boolean(file.type && file.type.startsWith("audio/"));
 };
 
-// Ideas for the future?
-// const isFileDocument = (file) => {
-//     const name = file.name || "";
-//     const extension = name.substring(name.lastIndexOf(".")).toLowerCase();
-
-//     // Check by file extension for documents
-//     const documentExtensions = [".csv", ".json", ".md", ".pdf", ".tsv", ".txt", ".xml", ".yml", ".yaml"];
-//     return documentExtensions.includes(extension);
-// };
-
-// const isFileFont = (file) => {
-//     const name = file.name || "";
-//     const extension = name.substring(name.lastIndexOf(".")).toLowerCase();
-
-//     // Check by file extension for fonts
-//     const fontExtensions = [".otf", ".ttf", ".woff", ".woff2"];
-//     return fontExtensions.includes(extension);
-// };
-
-// const isFile3D = (file) => {
-//     const name = file.name || "";
-//     const extension = name.substring(name.lastIndexOf(".")).toLowerCase();
-
-//     // Check by file extension for 3D models
-//     const modelExtensions = [".fbx", ".glb", ".gltf", ".mtl", ".obj", ".stl", ".usdz"];
-//     return modelExtensions.includes(extension);
-// };
-
 const isAllowedFile = (file) => {
   return isFileImage(file) || isFileVideo(file) || isFileAudio(file);
-  // return isFileImage(file) || isFileVideo(file) || isFileAudio(file) || isFileDocument(file) || isFileFont(file) || isFile3D(file);
 };
 
+/**
+ * Build the preview element from its markup.
+ * @param {string} html
+ * @returns {HTMLElement | null}
+ */
+const mediaPreviewElement = (html) => {
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  return template.content.firstElementChild;
+};
+
+/**
+ * Build the preview shown in the upload area for one queued media file.
+ * @param {{imageSrc: string, id: string, type?: string}} mediaProps
+ * @returns {HTMLElement | null}
+ */
 const createMediaPreview = ({ imageSrc, id, type }) => {
   const isVideo = type && type.startsWith("video/");
   const isAudio = type && type.startsWith("audio/");
 
   if (isAudio) {
-    return create(
+    return mediaPreviewElement(
       `<div id="${id}" class="chat-media-upload-area-image">
                 <i class="chat-media-remove-image-icon fa-regular fa-circle-xmark"></i>
                 <audio class="chat-media-audio-preview" data-src="${imageSrc}" src="${imageSrc}" controls preload="metadata">
@@ -121,22 +98,18 @@ const createMediaPreview = ({ imageSrc, id, type }) => {
   }
 
   if (isVideo) {
-    // Get settings for video attributes
-    const autoplay = getMediaSetting("videoAutoplay");
-    const loop = getMediaSetting("videoLoop");
-    const muted = getMediaSetting("videoMuted");
-    const controls = getMediaSetting("videoControls");
+    const attributes = videoAttributes();
 
-    return create(
+    return mediaPreviewElement(
       `<div id="${id}" class="chat-media-upload-area-image">
                 <i class="chat-media-remove-image-icon fa-regular fa-circle-xmark"></i>
-                <video class="chat-media-image-preview" data-src="${imageSrc}" src="${imageSrc}"${autoplay ? " autoplay" : ""}${loop ? " loop" : ""}${muted ? " muted" : ""}${controls ? " controls" : ""}>
+                <video class="chat-media-image-preview" data-src="${imageSrc}" src="${imageSrc}"${attributes}>
                     <source src="${imageSrc}" type="${type}">
                 </video>
             </div>`,
     );
   } else {
-    return create(
+    return mediaPreviewElement(
       `<div id="${id}" class="chat-media-upload-area-image">
                 <i class="chat-media-remove-image-icon fa-regular fa-circle-xmark"></i>
                 <img class="chat-media-image-preview" data-src="${imageSrc}" src="${imageSrc}" alt="${i18n(
@@ -149,15 +122,14 @@ const createMediaPreview = ({ imageSrc, id, type }) => {
 
 const addEventToRemoveButton = (removeButton, saveValue, uploadArea) => {
   const removeEventHandler = () => {
-    const image = find(`#${saveValue.id}`, uploadArea);
-
-    remove(image);
+    const image = uploadArea.querySelector(`#${saveValue.id}`);
+    image?.remove();
     imageQueue = imageQueue.filter((imgData) => saveValue.id !== imgData.id);
 
     if (imageQueue.length) return;
-    addClass(uploadArea, "hidden");
+    uploadArea.classList.add("hidden");
   };
-  on(removeButton, "click", removeEventHandler);
+  removeButton?.addEventListener("click", removeEventHandler);
 };
 
 /**
@@ -205,8 +177,8 @@ const addImageToQueue = async (saveValue, sidebar) => {
 
   uploadingStates.on();
   try {
-    const uploadArea = find("#chat-media-chat-upload-area", sidebar);
-    if (!uploadArea || !uploadArea[0]) return;
+    const uploadArea = sidebar.querySelector("#chat-media-chat-upload-area");
+    if (!uploadArea) return;
 
     if (saveValue.file) {
       if (!userCanUpload()) return;
@@ -214,13 +186,13 @@ const addImageToQueue = async (saveValue, sidebar) => {
     }
 
     const imagePreview = createMediaPreview(saveValue);
-    if (!imagePreview || !imagePreview[0]) return;
+    if (!imagePreview) return;
 
-    removeClass(uploadArea, "hidden");
-    append(uploadArea, imagePreview);
+    uploadArea.classList.remove("hidden");
+    uploadArea.append(imagePreview);
     imageQueue.push(saveValue);
 
-    const removeButton = find(".chat-media-remove-image-icon", imagePreview);
+    const removeButton = imagePreview.querySelector(".chat-media-remove-image-icon");
     addEventToRemoveButton(removeButton, saveValue, uploadArea);
   } finally {
     uploadingStates.off();
@@ -236,7 +208,7 @@ const filesFileReaderHandler = (file, sidebar) => async (evt) => {
 /**
  * Queue every supported file selected by the user.
  * @param {FileList | File[]} files
- * @param {JQuery} sidebar
+ * @param {HTMLElement} sidebar
  * @returns {void}
  */
 export const processFiles = (files, sidebar) => {
@@ -257,7 +229,7 @@ export const processFiles = (files, sidebar) => {
 /**
  * Queue the images and files carried by a paste or drop payload.
  * @param {DataTransfer | DataTransferItemList} eventData
- * @param {JQuery} sidebar
+ * @param {HTMLElement} sidebar
  * @returns {Promise<void>}
  */
 export const processDropAndPasteImages = async (eventData, sidebar) => {
@@ -371,14 +343,14 @@ export const processDropAndPasteImages = async (eventData, sidebar) => {
 };
 
 /**
- * Read the media waiting to be attached to the next message.
+ * Read a snapshot of the media waiting to be attached to the next message.
  * @returns {{imageSrc: string, id: string, type?: string, name?: string}[]}
  */
-export const getImageQueue = () => imageQueue;
+export const getImageQueue = () => [...imageQueue];
 
 /**
  * Clear the queued media and hide the upload area.
- * @param {JQuery} sidebar
+ * @param {HTMLElement} sidebar
  * @returns {void}
  */
 export const removeAllFromQueue = (sidebar) => {
@@ -386,10 +358,8 @@ export const removeAllFromQueue = (sidebar) => {
     const imageData = imageQueue.pop();
     if (!imageData) continue;
 
-    const imageElement = find(`#${imageData.id}`, sidebar);
-    remove(imageElement);
+    sidebar.querySelector(`#${imageData.id}`)?.remove();
   }
 
-  const uploadArea = find("#chat-media-chat-upload-area", sidebar);
-  addClass(uploadArea, "hidden");
+  sidebar.querySelector("#chat-media-chat-upload-area")?.classList.add("hidden");
 };

@@ -114,7 +114,7 @@ src/
         media-popout.js       Media popout dialog
         share-media-bridge.js Optional Share Media hand-off
       tools/                  Vendored browser tools, refreshed by npm run tools:update
-      utils/                  utils and jquery-wrappers
+      utils/                  Shared utility helpers
     lib/
       libwrapper-shim.js      Attributed optional fallback
 
