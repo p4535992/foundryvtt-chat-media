@@ -7,6 +7,7 @@
 - Adopted the `foundryvtt-module-template` toolchain: the Vite build pipeline, the flat ESLint configuration, Prettier formatting, and the shared `npm run check` validation chain.
 - Documented the public surface with JSDoc types, validated by `npm run types` through `tests/types/consumer.js`.
 - Covered the chat media command parsing, media rendering, upload queue, popout and permission helpers with `tests/chat-media.test.js`.
+- Covered the single-initialization guards of the chat controls with `tests/chat-media-ui.test.js`, which drives a minimal jQuery stand-in and counts insertions, listeners, and hook registrations.
 
 ### Changed
 
