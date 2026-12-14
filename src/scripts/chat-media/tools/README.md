@@ -2,10 +2,10 @@
 
 Each folder holds one browser tool copied verbatim from `node_modules`, so the published module can load it as a plain ES module or WebAssembly binary instead of bundling it into `module.js`.
 
-| Folder        | Source          | Used for                                                    |
-| ------------- | --------------- | ----------------------------------------------------------- |
-| `mediabunny/` | `mediabunny`    | WebM container and codec work for video and animated images |
-| `jsquash/`    | `@jsquash/webp` | WebP encoding when the browser cannot encode it natively    |
+| Folder        | Source          | Used for                                                         |
+| ------------- | --------------- | ---------------------------------------------------------------- |
+| `mediabunny/` | `mediabunny`    | WebM and Ogg container work for video, audio and animated images |
+| `jsquash/`    | `@jsquash/webp` | WebP encoding when the browser cannot encode it natively         |
 
 The pinned versions are the ones declared in the root `package.json`, and every vendored file must match the installed package byte for byte.
 
@@ -46,4 +46,4 @@ import(new URL("./scripts/tools/mediabunny/mediabunny.min.js", import.meta.url).
 import(new URL("./scripts/tools/jsquash/converter.mjs", import.meta.url).href);
 ```
 
-The build copies this folder to `dist/chat-media/scripts/tools/`, next to the published `module.js`, so both URLs resolve inside Foundry. Nothing here is part of `module.js`: mediabunny is downloaded only when a video or an animated GIF is queued, and jsquash only when the browser cannot encode WebP itself (Firefox and Safari, where the native canvas encoder returns PNG).
+The build copies this folder to `dist/chat-media/scripts/tools/`, next to the published `module.js`, so both URLs resolve inside Foundry. Nothing here is part of `module.js`: mediabunny is downloaded only when a video, an audio file or an animated GIF is queued, and jsquash only when the browser cannot encode WebP itself (Firefox and Safari, where the native canvas encoder returns PNG).

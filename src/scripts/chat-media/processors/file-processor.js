@@ -59,18 +59,20 @@ const isFileVideo = (file) => {
   return videoExtensions.includes(extension);
 };
 
+/**
+ * Check whether a file is a supported audio file.
+ * @param {File} file
+ * @returns {boolean}
+ */
+const isFileAudio = (file) => {
+  const name = file.name || "";
+  const extension = name.substring(name.lastIndexOf(".")).toLowerCase();
+
+  const audioExtensions = [".aac", ".flac", ".m4a", ".mp3", ".oga", ".ogg", ".opus", ".wav", ".weba"];
+  return audioExtensions.includes(extension) || Boolean(file.type && file.type.startsWith("audio/"));
+};
+
 // Ideas for the future?
-// const isFileAudio = (file) => {
-//     // Handle both File objects and DataTransferItem objects
-//     const type = file.type || (file.kind === "file" && file.type);
-//     const name = file.name || "";
-//     const extension = name.substring(name.lastIndexOf(".")).toLowerCase();
-
-//     // Check by file extension for audio
-//     const audioExtensions = [".aac", ".flac", ".m4a", ".mid", ".mp3", ".ogg", ".opus", ".wav"];
-//     return audioExtensions.includes(extension);
-// };
-
 // const isFileDocument = (file) => {
 //     const name = file.name || "";
 //     const extension = name.substring(name.lastIndexOf(".")).toLowerCase();
@@ -99,12 +101,24 @@ const isFileVideo = (file) => {
 // };
 
 const isAllowedFile = (file) => {
-  return isFileImage(file) || isFileVideo(file);
+  return isFileImage(file) || isFileVideo(file) || isFileAudio(file);
   // return isFileImage(file) || isFileVideo(file) || isFileAudio(file) || isFileDocument(file) || isFileFont(file) || isFile3D(file);
 };
 
 const createMediaPreview = ({ imageSrc, id, type }) => {
   const isVideo = type && type.startsWith("video/");
+  const isAudio = type && type.startsWith("audio/");
+
+  if (isAudio) {
+    return create(
+      `<div id="${id}" class="chat-media-upload-area-image">
+                <i class="chat-media-remove-image-icon fa-regular fa-circle-xmark"></i>
+                <audio class="chat-media-audio-preview" data-src="${imageSrc}" src="${imageSrc}" controls preload="metadata">
+                    <source src="${imageSrc}" type="${type}">
+                </audio>
+            </div>`,
+    );
+  }
 
   if (isVideo) {
     // Get settings for video attributes
@@ -146,10 +160,21 @@ const addEventToRemoveButton = (removeButton, saveValue, uploadArea) => {
   on(removeButton, "click", removeEventHandler);
 };
 
+/**
+ * Pick an extension for a file that arrived without one.
+ * @param {string} [type]
+ * @returns {string}
+ */
+const fallbackExtension = (type = "") => {
+  if (type.startsWith("video/")) return ".mp4";
+  if (type.startsWith("audio/")) return ".ogg";
+  return ".jpeg";
+};
+
 const uploadFile = async (saveValue) => {
   try {
     const optimized = await optimizeMediaFile(saveValue.file, { gifToVideo: getMediaSetting("gifToVideo") });
-    const extension = getFileExtension(optimized.name) || (optimized.type?.startsWith("video/") ? ".mp4" : ".jpeg");
+    const extension = getFileExtension(optimized.name) || fallbackExtension(optimized.type);
     const fileToUpload = new File([optimized], `${saveValue.id}${extension}`, { type: optimized.type });
 
     const uploadLocation = getMediaSetting("uploadLocation");

@@ -19,6 +19,7 @@ import {
   getFileExtension,
   isAnimatedWebp,
   optimizeAnimatedImageToWebM,
+  optimizeAudioToOgg,
   optimizeMediaFile,
   optimizeVideoToWebM,
   replaceFileExtension,
@@ -327,13 +328,17 @@ test("file extensions are read and replaced case-insensitively", () => {
   assert.equal(replaceFileExtension("", ".webp"), "media.webp");
 });
 
-test("queued media is routed to the WebP, WebM or passthrough strategy", () => {
+test("queued media is routed to the WebP, WebM, Ogg or passthrough strategy", () => {
   for (const name of ["a.png", "a.jpg", "a.jpeg", "a.bmp", "a.avif", "a.webp", "a.ico", "a.jfif"]) {
     assert.equal(selectMediaStrategy({ name, type: "" }), "image", name);
   }
 
   for (const name of ["a.mp4", "a.m4v", "a.webm", "a.ogv", "a.mov", "a.mkv", "a.ts", "a.mts", "a.m2ts", "a.3gp"]) {
     assert.equal(selectMediaStrategy({ name, type: "" }), "video", name);
+  }
+
+  for (const name of ["a.mp3", "a.wav", "a.ogg", "a.oga", "a.opus", "a.flac", "a.m4a", "a.aac", "a.weba"]) {
+    assert.equal(selectMediaStrategy({ name, type: "" }), "audio", name);
   }
 
   for (const name of ["a.gif", "a.apng", "a.svg", "a.tiff"]) {
@@ -358,6 +363,14 @@ test("pasted blobs without an extension fall back to their MIME type", () => {
   assert.equal(selectMediaStrategy({ name: "blob", type: "video/mp4" }), "video");
   assert.equal(selectMediaStrategy({ name: "blob", type: "video/quicktime" }), "video");
   assert.equal(selectMediaStrategy({ name: "blob", type: "video/x-matroska" }), "video");
+  assert.equal(selectMediaStrategy({ name: "blob", type: "audio/mpeg" }), "audio");
+  assert.equal(selectMediaStrategy({ name: "blob", type: "audio/wav" }), "audio");
+  assert.equal(selectMediaStrategy({ name: "blob", type: "audio/ogg" }), "audio");
+  assert.equal(selectMediaStrategy({ name: "blob", type: "audio/webm" }), "audio");
+  // The MIME type wins over the extension for the containers shared by audio and video.
+  assert.equal(selectMediaStrategy({ name: "song.webm", type: "audio/webm" }), "audio");
+  assert.equal(selectMediaStrategy({ name: "clip.ogv", type: "video/ogg" }), "video");
+  assert.equal(selectMediaStrategy({ name: "clip.webm", type: "" }), "video");
   assert.equal(selectMediaStrategy({ name: "blob", type: "image/gif" }), "passthrough");
   assert.equal(selectMediaStrategy({ name: "blob", type: "image/gif" }, { gifToVideo: true }), "animation");
   assert.equal(selectMediaStrategy({ name: "blob", type: "image/apng" }, { gifToVideo: true }), "animation");
@@ -429,4 +442,29 @@ test("compression failures keep the original file and never reject", async (t) =
   assert.equal(await optimizeAnimatedImageToWebM(animation), animation);
   assert.equal(await optimizeMediaFile(animation, { gifToVideo: true }), animation);
   assert.ok(warnings.some((warning) => warning.includes("loop.gif")));
+
+  // Audio keeps the original file when the browser cannot encode Ogg Opus.
+  const audio = { name: "voice.mp3", size: 2048, type: "audio/mpeg" };
+  assert.equal(await optimizeAudioToOgg(audio), audio);
+  assert.equal(await optimizeMediaFile(audio), audio);
+  assert.ok(warnings.some((warning) => warning.includes("voice.mp3")));
+});
+
+test("audio keeps its container when the browser cannot play Ogg", async (t) => {
+  const warnings = [];
+  const originalWarn = console.warn;
+  console.warn = (...values) => warnings.push(values.join(" "));
+  // A browser with WebCodecs but without Ogg playback, like Safari.
+  globalThis.AudioEncoder = class AudioEncoderStub {};
+  globalThis.document = { createElement: () => ({ canPlayType: () => "" }) };
+  t.after(() => {
+    console.warn = originalWarn;
+    delete globalThis.AudioEncoder;
+    delete globalThis.document;
+  });
+
+  const audio = { name: "voice.m4a", size: 2048, type: "audio/mp4" };
+  assert.equal(await optimizeAudioToOgg(audio), audio);
+  assert.equal(await optimizeMediaFile(audio), audio);
+  assert.ok(warnings.some((warning) => warning.includes("voice.m4a")));
 });

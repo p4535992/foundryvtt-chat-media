@@ -28,16 +28,16 @@ Keep runtime imports relative and use the `.js` extension. Read runtime identity
 
 `src/scripts/chat-media/tools/` holds one folder per browser tool, copied verbatim from `node_modules` instead of bundled into the entry. The build publishes the folder to `dist/<module-id>/scripts/tools/`, next to `module.js`, and the hot proxy serves the same path from the source folder. The runtime loads the files lazily with `new URL("./scripts/tools/<tool>/<file>", import.meta.url)`, so they never inflate `module.js` and are downloaded only when a conversion needs them.
 
-| File                              | Source                                           | Purpose                                                     |
-| --------------------------------- | ------------------------------------------------ | ----------------------------------------------------------- |
-| `mediabunny/mediabunny.min.js`    | `mediabunny` → `dist/bundles/mediabunny.min.mjs` | WebM container and codec work for video and animated images |
-| `mediabunny/mediabunny.LICENSE`   | `mediabunny` → `LICENSE`                         | Upstream MPL-2.0 notice                                     |
-| `jsquash/converter.mjs`           | Authored in this repository                      | Adapter over the vendored libwebp build                     |
-| `jsquash/meta.js`                 | `@jsquash/webp` → `meta.js`                      | Default encoder options required by the binding             |
-| `jsquash/codec/enc/webp_enc.js`   | `@jsquash/webp` → `codec/enc/webp_enc.js`        | Emscripten glue for the WebP encoder                        |
-| `jsquash/codec/enc/webp_enc.wasm` | `@jsquash/webp` → `codec/enc/webp_enc.wasm`      | libwebp encoder binary                                      |
-| `jsquash/jsquash.LICENSE`         | `@jsquash/webp` → `LICENSE`                      | Upstream Apache-2.0 notice                                  |
-| `jsquash/webp.LICENSE`            | `@jsquash/webp` → `codec/LICENSE.codec.md`       | libwebp BSD-3 notice                                        |
+| File                              | Source                                           | Purpose                                                          |
+| --------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------- |
+| `mediabunny/mediabunny.min.js`    | `mediabunny` → `dist/bundles/mediabunny.min.mjs` | WebM and Ogg container work for video, audio and animated images |
+| `mediabunny/mediabunny.LICENSE`   | `mediabunny` → `LICENSE`                         | Upstream MPL-2.0 notice                                          |
+| `jsquash/converter.mjs`           | Authored in this repository                      | Adapter over the vendored libwebp build                          |
+| `jsquash/meta.js`                 | `@jsquash/webp` → `meta.js`                      | Default encoder options required by the binding                  |
+| `jsquash/codec/enc/webp_enc.js`   | `@jsquash/webp` → `codec/enc/webp_enc.js`        | Emscripten glue for the WebP encoder                             |
+| `jsquash/codec/enc/webp_enc.wasm` | `@jsquash/webp` → `codec/enc/webp_enc.wasm`      | libwebp encoder binary                                           |
+| `jsquash/jsquash.LICENSE`         | `@jsquash/webp` → `LICENSE`                      | Upstream Apache-2.0 notice                                       |
+| `jsquash/webp.LICENSE`            | `@jsquash/webp` → `codec/LICENSE.codec.md`       | libwebp BSD-3 notice                                             |
 
 `jsquash/converter.mjs` is the only authored file in the folder. The package entry point `@jsquash/webp/encode.js` imports the bare specifier `wasm-feature-detect`, which Foundry cannot resolve, so the adapter imports the vendored glue directly, merges the vendored `meta.js` defaults (the WebAssembly binding rejects partial option objects) and passes the binary it fetches from `./codec/enc/webp_enc.wasm`. It is used only when the browser cannot encode WebP natively, which keeps Chromium and the Electron client on the faster canvas encoder.
 

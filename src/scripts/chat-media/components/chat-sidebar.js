@@ -18,12 +18,18 @@ let processingDropOrPaste = false;
 let messageHookRegistered = false;
 
 /**
- * Render one queued image or video preview for the outgoing message.
+ * Render one queued image, video or audio preview for the outgoing message.
  * @param {{imageSrc: string, type?: string, name?: string}} imageProps
  * @returns {string}
  */
 const imageTemplate = (imageProps) => {
   const isVideo = imageProps.type && imageProps.type.startsWith("video/");
+  const isAudio = imageProps.type && imageProps.type.startsWith("audio/");
+
+  if (isAudio) {
+    return `<div class="chat-media-image">
+  <audio class="chat-media-audio" data-src="${imageProps.imageSrc}" src="${imageProps.imageSrc}" controls preload="metadata"></audio></div>`;
+  }
 
   if (isVideo) {
     const autoplay = getMediaSetting("videoAutoplay");

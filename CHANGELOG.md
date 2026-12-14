@@ -5,10 +5,11 @@
 ### Added
 
 - Compressed every media file queued for a chat message before the upload: images are re-encoded to WebP with the native canvas encoder, keeping the alpha channel, and videos are transcoded to WebM through WebCodecs through the `mediabunny` package.
+- Added audio support to the chat sidebar: MP3, WAV, M4A, AAC, FLAC, Ogg, Opus and WebM audio files can be queued like images and videos, are transcoded to Ogg Opus through WebCodecs and `mediabunny`, and are rendered in the chat message with an audio player. A client without WebCodecs or without Ogg playback keeps the original file.
 - Added the _Convert animated GIFs to WebM_ setting, disabled by default, which re-encodes animated GIF and APNG files as loopable WebM videos through the WebCodecs `ImageDecoder` and keeps the original file when the result is not smaller.
 - Added `src/scripts/chat-media/tools/` with one folder per browser tool, published to `scripts/tools/`: `mediabunny/` with its MPL-2.0 notice and `jsquash/` with the libwebp encoder glue, binary and both upstream notices. `npm run tools:update` refreshes them from the versions pinned in `package.json`.
 - Added `src/scripts/chat-media/tools/jsquash/converter.mjs`, a local adapter that encodes WebP with the vendored libwebp binary when the browser cannot encode it natively, so Firefox and Safari clients also store smaller `.webp` images.
-- Widened the conversion routing to every format the pipeline can handle: `.ico` and `.jfif` images join the WebP path, and `.mov`, `.mkv`, `.ts`, `.mts`, `.m2ts` and `.3gp` join the WebM path, so a file with a missing MIME type is still compressed.
+- Widened the conversion routing to every format the pipeline can handle: `.ico` and `.jfif` images join the WebP path, `.mp3`, `.wav`, `.m4a`, `.aac`, `.flac`, `.ogg`, `.oga`, `.opus` and `.weba` join the new Ogg Opus path, and `.mov`, `.mkv`, `.ts`, `.mts`, `.m2ts` and `.3gp` join the WebM path, so a file with a missing MIME type is still compressed.
 - Added `isAnimatedWebp`, which reads the `VP8X` flags of a WebP file so an animated WebP is no longer flattened to its first frame: it is uploaded unchanged, or converted to a looping `.webm` when the animated-image setting is enabled.
 
 ### Changed

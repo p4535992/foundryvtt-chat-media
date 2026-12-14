@@ -18,7 +18,7 @@
 
 ## Summary
 
-Chat Media adds image and video support to the chat log. Pasted files, dropped files, and image or video URLs are uploaded to the configured Foundry folder and rendered as chat media.
+Chat Media adds image, video and audio support to the chat log. Pasted files, dropped files, and image or video URLs are uploaded to the configured Foundry folder and rendered as chat media.
 
 The module is an upgrade of [Chat Images](https://github.com/bmarian/chat-images).
 
@@ -38,9 +38,9 @@ cvideo <URL TO VIDEO>
 
 ### Upload from the chat sidebar
 
-The chat sidebar gains an upload button, a drag and drop area, and paste handling for image files. Every queued file is compressed in the browser before the upload: images are re-encoded to WebP with the alpha channel preserved, and videos are transcoded to WebM through WebCodecs. Animated GIF/APNG files are uploaded unchanged unless the _Convert animated GIFs to WebM_ setting is enabled, which re-encodes them as loopable videos and flattens their transparency; SVG vector graphics and formats the browser cannot decode are always uploaded unchanged. A file is always kept when compression fails or produces a bigger result.
+The chat sidebar gains an upload button, a drag and drop area, and paste handling for media files. Every queued file is compressed in the browser before the upload: images are re-encoded to WebP with the alpha channel preserved, videos are transcoded to WebM through WebCodecs, and audio files are transcoded to Ogg Opus. Animated GIF/APNG files are uploaded unchanged unless the _Convert animated GIFs to WebM_ setting is enabled, which re-encodes them as loopable videos and flattens their transparency; SVG vector graphics and formats the browser cannot decode are always uploaded unchanged. A file is always kept when compression fails or produces a bigger result.
 
-Any image the browser can decode becomes WebP: PNG, JPEG, WebP, AVIF, BMP and ICO, plus HEIC where the platform decodes it. Any video container mediabunny can demux becomes WebM: MP4, M4V, MOV, WebM, MKV, OGG, MPEG-TS and 3GP. The WebP encoder falls back to a vendored libwebp build on browsers without native WebP encoding, so Firefox and Safari compress images too; video transcoding still requires WebCodecs, so browsers without it upload the original video. SVG and TIFF stay untouched, because rasterizing a vector graphic would be a downgrade and Chromium has no TIFF decoder.
+Any image the browser can decode becomes WebP: PNG, JPEG, WebP, AVIF, BMP and ICO, plus HEIC where the platform decodes it. Any video container mediabunny can demux becomes WebM: MP4, M4V, MOV, WebM, MKV, OGG, MPEG-TS and 3GP. Any audio file mediabunny can demux becomes Ogg Opus: MP3, WAV, M4A, AAC, FLAC, Ogg, Opus and WebM audio, so a queued song is stored smaller and plays from the chat message with its own player. The WebP encoder falls back to a vendored libwebp build on browsers without native WebP encoding, so Firefox and Safari compress images too; video and audio transcoding still require WebCodecs, and audio is converted only when the browser can play Ogg back, so a client without that support uploads the original file. SVG and TIFF stay untouched, because rasterizing a vector graphic would be a downgrade and Chromium has no TIFF decoder.
 
 ![usage](./wiki/example.gif)
 
@@ -105,7 +105,7 @@ src/
       components/             chat-message, chat-resolver, chat-sidebar, loader, upload-area, upload-button
       processors/
         file-processor.js     Paste, drop, upload, and queue pipeline
-        media-optimizer.js    WebP and WebM compression with safe fallbacks
+        media-optimizer.js    WebP, WebM and OGG compression with safe fallbacks
       share-media/
         media-popout.js       Media popout dialog
       tools/                  Vendored browser tools, refreshed by npm run tools:update

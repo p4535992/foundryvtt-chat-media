@@ -155,6 +155,18 @@
     width: fill-available;
 }
 
+.chat-media-audio {
+    width: 100%;
+    width: -moz-available;
+    width: -webkit-fill-available;
+    width: fill-available;
+}
+
+.chat-media-audio-preview {
+    width: 100%;
+    min-width: 180px;
+}
+
 #chat-form {
     position: relative;
 }

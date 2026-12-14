@@ -1,9 +1,10 @@
 /**
  * Compress the media queued for a chat message before it is uploaded.
  *
- * Images are re-encoded to WebP, videos are transcoded to WebM through WebCodecs,
- * and every failure falls back to the original file so the upload pipeline keeps
- * working. Animated images become WebM only when the setting asks for it.
+ * Images are re-encoded to WebP, videos to WebM and audio to Ogg Opus, every
+ * conversion goes through WebCodecs, and every failure falls back to the original
+ * file so the upload pipeline keeps working. Animated images become WebM only
+ * when the setting asks for it.
  * @module
  */
 
@@ -22,6 +23,8 @@ export const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
 const IMAGE_EXTENSIONS = [".avif", ".bmp", ".ico", ".jfif", ".jpeg", ".jpg", ".png", ".webp"];
 /** Extensions transcoded to WebM: every container mediabunny can demux. */
 const VIDEO_EXTENSIONS = [".3gp", ".m2ts", ".m4v", ".mkv", ".mov", ".mp4", ".mts", ".ogv", ".ts", ".webm"];
+/** Extensions transcoded to Ogg Opus. */
+const AUDIO_EXTENSIONS = [".aac", ".flac", ".m4a", ".mp3", ".oga", ".ogg", ".opus", ".wav", ".weba"];
 /** Animated extensions that can be either kept or re-encoded as WebM. */
 const ANIMATED_EXTENSIONS = [".apng", ".gif"];
 /** Animated MIME types that can be either kept or re-encoded as WebM. */
@@ -34,6 +37,8 @@ const PASSTHROUGH_TYPES = ["image/svg+xml", "image/tiff"];
 const ANIMATION_MIME_TYPES = { ".apng": "image/apng", ".gif": "image/gif", ".webp": "image/webp" };
 /** WebM codecs tried in order of preference. */
 const VIDEO_CODECS = ["vp9", "vp8"];
+/** Ogg audio codecs tried in order of preference. */
+const AUDIO_CODECS = ["opus", "vorbis"];
 /** Frame duration used when an animated image does not declare one, in seconds. */
 const DEFAULT_ANIMATION_FRAME_DURATION = 0.1;
 /** Vendored mediabunny build published under `scripts/tools/` by the build. */
@@ -96,7 +101,7 @@ export const replaceFileExtension = (name, extension) => {
  * Decide how a queued file is handled before the upload.
  * @param {{name?: string, type?: string}} file
  * @param {{gifToVideo?: boolean}} [options] Whether animated images should become WebM videos.
- * @returns {"image" | "video" | "animation" | "passthrough"}
+ * @returns {"image" | "video" | "audio" | "animation" | "passthrough"}
  */
 export const selectMediaStrategy = (file, { gifToVideo = false } = {}) => {
   const extension = getFileExtension(file?.name);
@@ -106,7 +111,10 @@ export const selectMediaStrategy = (file, { gifToVideo = false } = {}) => {
   if (isAnimated) return gifToVideo ? "animation" : "passthrough";
   if (PASSTHROUGH_EXTENSIONS.includes(extension) || PASSTHROUGH_TYPES.includes(type)) return "passthrough";
   if (IMAGE_EXTENSIONS.includes(extension) || type.startsWith("image/")) return "image";
+  // The MIME type wins over the extension for the containers shared by audio and video.
+  if (type.startsWith("audio/")) return "audio";
   if (VIDEO_EXTENSIONS.includes(extension) || type.startsWith("video/")) return "video";
+  if (AUDIO_EXTENSIONS.includes(extension)) return "audio";
   return "passthrough";
 };
 
@@ -349,6 +357,82 @@ export const optimizeVideoToWebM = async (file, { maxDimension = VIDEO_MAX_DIMEN
 };
 
 /**
+ * Check whether this browser can play the Ogg Opus output before converting.
+ * @returns {boolean}
+ */
+const canPlayOggAudio = () => {
+  if (typeof document === "undefined" || typeof document.createElement !== "function") return true;
+
+  const audio = document.createElement("audio");
+  return typeof audio.canPlayType === "function" && audio.canPlayType('audio/ogg; codecs="opus"') !== "";
+};
+
+/**
+ * Transcode an audio file to Ogg Opus through WebCodecs.
+ * @param {File} file
+ * @returns {Promise<File>}
+ */
+export const optimizeAudioToOgg = async (file) => {
+  if (typeof globalThis.AudioEncoder === "undefined") {
+    logger.warn("WebCodecs is unavailable; the audio is uploaded without compression.", file.name);
+    return file;
+  }
+
+  if (!canPlayOggAudio()) {
+    logger.warn("This browser cannot play Ogg audio; uploading the audio unchanged.", file.name);
+    return file;
+  }
+
+  const {
+    ALL_FORMATS,
+    BlobSource,
+    BufferTarget,
+    Conversion,
+    Input,
+    OggOutputFormat,
+    Output,
+    QUALITY_MEDIUM,
+    getFirstEncodableAudioCodec,
+  } = await loadMediabunny();
+
+  const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
+  const track = await input.getPrimaryAudioTrack();
+  if (!track) {
+    logger.warn("The file has no readable audio track; uploading it unchanged.", file.name);
+    return file;
+  }
+
+  const codec = await getFirstEncodableAudioCodec(AUDIO_CODECS);
+  if (!codec) {
+    logger.warn("No Ogg audio codec is available in this browser; uploading the audio unchanged.", file.name);
+    return file;
+  }
+
+  const output = new Output({ format: new OggOutputFormat(), target: new BufferTarget() });
+  const conversion = await Conversion.init({
+    input,
+    output,
+    audio: { codec, quality: QUALITY_MEDIUM, forceTranscode: true },
+    showWarnings: false,
+  });
+
+  if (!conversion.isValid) {
+    logger.warn(
+      "The browser cannot convert this audio; uploading it unchanged.",
+      file.name,
+      conversion.discardedTracks,
+    );
+    return file;
+  }
+
+  await conversion.execute();
+  const buffer = output.target.buffer;
+  if (!buffer) throw new Error("The audio conversion produced no output buffer.");
+
+  return new File([buffer], replaceFileExtension(file.name, ".ogg"), { type: "audio/ogg" });
+};
+
+/**
  * Re-encode an animated GIF or APNG as a WebM video.
  *
  * Frames are decoded with the WebCodecs `ImageDecoder` and pushed into a
@@ -463,6 +547,7 @@ export const optimizeMediaFile = async (file, options = {}) => {
     let optimized;
     if (effectiveStrategy === "image") optimized = await optimizeImageToWebP(file, options.image);
     else if (effectiveStrategy === "video") optimized = await optimizeVideoToWebM(file, options.video);
+    else if (effectiveStrategy === "audio") optimized = await optimizeAudioToOgg(file);
     else optimized = await optimizeAnimatedImageToWebM(file, options.animation);
 
     if (!optimized || optimized.size >= file.size) {
