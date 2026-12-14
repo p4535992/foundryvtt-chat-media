@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Added Russian translations for media controls, upload notices and module settings. Thanks to nPocTo_4eJI and evsey9 for the original translation in [#19](https://github.com/p4535992/foundryvtt-chat-media/pull/19).
+
 ## [14.1.0] - 2026-12-14
 
 ### Added

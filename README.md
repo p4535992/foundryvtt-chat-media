@@ -81,6 +81,7 @@ src/
     en.json                   English strings under __MODULE_ID__
     it.json                   Italian strings under __MODULE_ID__
     pt-BR.json                Portuguese (Brazil) strings under __MODULE_ID__
+    ru.json                   Russian strings under __MODULE_ID__
   styles/
     module.scss               Sass styles with injected $module-id
   templates/
@@ -217,6 +218,7 @@ See **[Third-party notices](THIRD_PARTY_NOTICES.md)** for the upstream license r
 ## Credits
 
 - [bmarian](https://github.com/bmarian) for the module [Chat Images](https://github.com/bmarian/chat-images)
+- nPocTo_4eJI for the original Russian translation, contributed by evsey9 in [#19](https://github.com/p4535992/foundryvtt-chat-media/pull/19).
 
 ## Acknowledgements
 
