@@ -5,9 +5,9 @@
 
 /** @import { JQuery } from "../../types.js" */
 
-import { append, create, find, on, trigger } from "../utils/JqueryWrappers.js";
-import { i18n, userCanUpload } from "../utils/Utils.js";
-import { processFiles } from "../processors/FileProcessor.js";
+import { append, create, find, on, trigger } from "../utils/jquery-wrappers.js";
+import { i18n, userCanUpload } from "../utils/utils.js";
+import { processFiles } from "../processors/file-processor.js";
 import { getMediaSetting } from "../settings.js";
 
 /**

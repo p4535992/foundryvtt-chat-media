@@ -7,7 +7,7 @@
 
 import { MODULE_ID } from "../../constants.js";
 import { getVideoType } from "../lib/lib.js";
-import { i18n } from "../utils/Utils.js";
+import { i18n } from "../utils/utils.js";
 import { getMediaSetting } from "../settings.js";
 
 /*

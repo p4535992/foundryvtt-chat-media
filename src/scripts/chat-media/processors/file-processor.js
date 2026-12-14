@@ -5,10 +5,10 @@
 
 /** @import { JQuery } from "../../types.js" */
 
-import { ORIGIN_FOLDER, randomString, i18n, userCanUpload } from "../utils/Utils.js";
-import { addClass, append, create, find, on, remove, removeClass } from "../utils/JqueryWrappers.js";
+import { ORIGIN_FOLDER, randomString, i18n, userCanUpload } from "../utils/utils.js";
+import { addClass, append, create, find, on, remove, removeClass } from "../utils/jquery-wrappers.js";
 import imageCompression from "../../browser-image-compression/browser-image-compression.mjs";
-import { getUploadingStates } from "../components/Loader.js";
+import { getUploadingStates } from "../components/loader.js";
 import { logger } from "../../logger.js";
 import { getMediaSetting } from "../settings.js";
 
@@ -204,27 +204,27 @@ const addImageToQueue = async (saveValue, sidebar) => {
   const uploadingStates = getUploadingStates(sidebar);
 
   uploadingStates.on();
-  const uploadArea = find("#chat-media-chat-upload-area", sidebar);
-  if (!uploadArea || !uploadArea[0]) return;
+  try {
+    const uploadArea = find("#chat-media-chat-upload-area", sidebar);
+    if (!uploadArea || !uploadArea[0]) return;
 
-  if (saveValue.file) {
-    if (!userCanUpload()) {
-      uploadingStates.off();
-      return;
+    if (saveValue.file) {
+      if (!userCanUpload()) return;
+      saveValue.imageSrc = await uploadFile(saveValue);
     }
-    saveValue.imageSrc = await uploadFile(saveValue);
+
+    const imagePreview = createMediaPreview(saveValue);
+    if (!imagePreview || !imagePreview[0]) return;
+
+    removeClass(uploadArea, "hidden");
+    append(uploadArea, imagePreview);
+    imageQueue.push(saveValue);
+
+    const removeButton = find(".chat-media-remove-image-icon", imagePreview);
+    addEventToRemoveButton(removeButton, saveValue, uploadArea);
+  } finally {
+    uploadingStates.off();
   }
-
-  const imagePreview = createMediaPreview(saveValue);
-  if (!imagePreview || !imagePreview[0]) return;
-
-  removeClass(uploadArea, "hidden");
-  append(uploadArea, imagePreview);
-  imageQueue.push(saveValue);
-
-  const removeButton = find(".chat-media-remove-image-icon", imagePreview);
-  addEventToRemoveButton(removeButton, saveValue, uploadArea);
-  uploadingStates.off();
 };
 
 const filesFileReaderHandler = (file, sidebar) => async (evt) => {

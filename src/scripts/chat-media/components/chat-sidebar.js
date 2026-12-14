@@ -5,16 +5,17 @@
 
 /** @import { JQuery } from "../../types.js" */
 
-import { find, on } from "../utils/JqueryWrappers.js";
-import { getImageQueue, processDropAndPasteImages, removeAllFromQueue } from "../processors/FileProcessor.js";
-import { i18n } from "../utils/Utils.js";
+import { find, on } from "../utils/jquery-wrappers.js";
+import { getImageQueue, processDropAndPasteImages, removeAllFromQueue } from "../processors/file-processor.js";
+import { i18n } from "../utils/utils.js";
 import { logger } from "../../logger.js";
-import { getUploadingStates } from "./Loader.js";
+import { getUploadingStates } from "./loader.js";
 import { getMediaSetting } from "../settings.js";
 
 let hookIsHandlingTheMessage = false;
 let eventIsHandlingTheMessage = false;
 let processingDropOrPaste = false;
+let messageHookRegistered = false;
 
 /**
  * Render one queued image or video preview for the outgoing message.
@@ -151,7 +152,10 @@ const pasteAndDropEventHandler = (sidebar) => async (event) => {
  * @returns {void}
  */
 export const initChatSidebar = (sidebar) => {
-  Hooks.on("preCreateChatMessage", preCreateChatMessageHandler(sidebar));
+  if (!messageHookRegistered) {
+    messageHookRegistered = true;
+    Hooks.on("preCreateChatMessage", preCreateChatMessageHandler(sidebar));
+  }
 
   logger.debug("Initializing the chat sidebar handlers.", { sidebar });
 

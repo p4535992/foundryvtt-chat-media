@@ -7,12 +7,13 @@
 const VIDEO_EXTENSIONS = new Set(["webm", "m4v", "mp4", "ogv"]);
 
 /**
- * Extract the lowercase extension of a media path.
+ * Extract the lowercase extension of a media path, ignoring query strings and fragments.
  * @param {string} source
  * @returns {string | undefined}
  */
 function getExtension(source) {
-  return /(?:\.([^.]+))?$/.exec(source)?.[1]?.toLowerCase();
+  const path = source.split(/[?#]/u)[0];
+  return /(?:\.([^.]+))?$/.exec(path)?.[1]?.toLowerCase();
 }
 
 /**

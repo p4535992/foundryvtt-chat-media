@@ -3,8 +3,8 @@
  * @module
  */
 
-import { initChatMessage } from "./components/ChatMessage.js";
-import { ChatResolver } from "./components/ChatResolver.js";
+import { initChatMessage } from "./components/chat-message.js";
+import { ChatResolver } from "./components/chat-resolver.js";
 
 /**
  * Register the chat rendering and creation hooks once during setup.

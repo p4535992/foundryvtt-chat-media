@@ -6,13 +6,21 @@
 
 - Adopted the `foundryvtt-module-template` toolchain: the Vite build pipeline, the flat ESLint configuration, Prettier formatting, and the shared `npm run check` validation chain.
 - Documented the public surface with JSDoc types, validated by `npm run types` through `tests/types/consumer.js`.
+- Covered the chat media command parsing, media rendering, upload queue, popout and permission helpers with `tests/chat-media.test.js`.
 
 ### Changed
 
 - Moved the feature code under `src/scripts/chat-media/`, split into `components`, `processors`, `share-media`, `lib`, and `utils`.
+- Renamed the chat media sources to the template's kebab-case file convention: `chat-resolver.js`, `chat-message.js`, `chat-sidebar.js`, `upload-area.js`, `upload-button.js`, `loader.js`, `file-processor.js`, `media-popout.js`, `jquery-wrappers.js`, and `utils.js`.
 - Registered the module settings from `src/scripts/chat-media/settings.js` and the chat hooks from `src/scripts/chat-media/hooks.js`.
 - Consolidated the styles into `src/styles/module.scss` and the translations into `src/lang/en.json` and `src/lang/pt-BR.json`.
 - Routed runtime logging through the shared `src/scripts/logger.js` logger.
+
+### Fixed
+
+- Re-enabled the chat input and hid the spinner through `try/finally` when a queued upload cannot be previewed or the upload area is missing.
+- Attached the chat media controls, the upload area and the `preCreateChatMessage` handler only once per client, so a retried initialization cannot duplicate previews or messages.
+- Detected video sources whose URL carries a query string or a fragment instead of treating them as images.
 
 ### Removed
 

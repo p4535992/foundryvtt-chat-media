@@ -3,7 +3,7 @@
  * @module
  */
 
-import { ChatResolver } from "./components/ChatResolver.js";
+import { ChatResolver } from "./components/chat-resolver.js";
 
 /**
  * Teach the chat log about the cimage and cvideo commands.

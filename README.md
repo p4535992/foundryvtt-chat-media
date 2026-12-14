@@ -99,14 +99,14 @@ src/
       hooks.js                Chat media hook registration
       chat-log.js             Chat log integration
       ui.js                   Chat sidebar UI integration
-      components/             ChatMessage, ChatResolver, ChatSidebar, Loader, UploadArea, UploadButton
+      components/             chat-message, chat-resolver, chat-sidebar, loader, upload-area, upload-button
       processors/
-        FileProcessor.js      Paste, drop, upload, and compression pipeline
+        file-processor.js     Paste, drop, upload, and compression pipeline
       share-media/
-        MediaPopout.js        Media popout dialog
+        media-popout.js       Media popout dialog
       lib/
         lib.js                Shared media helpers
-      utils/                  Utils and jQuery wrappers
+      utils/                  utils and jquery-wrappers
     lib/
       libwrapper-shim.js      Attributed optional fallback
     browser-image-compression/  Attributed third-party image compression bundle

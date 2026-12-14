@@ -4,7 +4,7 @@
  */
 
 import { logger } from "../../logger.js";
-import MediaPopout from "../share-media/MediaPopout.js";
+import MediaPopout from "../share-media/media-popout.js";
 
 /**
  * Resolve the Foundry image popout implementation available on the running build.

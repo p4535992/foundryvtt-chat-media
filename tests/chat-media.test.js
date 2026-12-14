@@ -1,0 +1,304 @@
+/**
+ * Exercise the chat media parsing, queue and rendering helpers.
+ * @module
+ */
+
+import assert from "node:assert/strict";
+import test from "node:test";
+import { ChatResolver } from "../src/scripts/chat-media/components/chat-resolver.js";
+import { initChatMessage } from "../src/scripts/chat-media/components/chat-message.js";
+import { getVideoType, isVideo } from "../src/scripts/chat-media/lib/lib.js";
+import {
+  getImageQueue,
+  processDropAndPasteImages,
+  processFiles,
+  removeAllFromQueue,
+} from "../src/scripts/chat-media/processors/file-processor.js";
+import MediaPopout from "../src/scripts/chat-media/share-media/media-popout.js";
+import { i18n, randomString, userCanUpload } from "../src/scripts/chat-media/utils/utils.js";
+import { MODULE_ID, MODULE_PATH } from "../src/scripts/constants.js";
+
+/** Media settings used by the video rendering tests. */
+const VIDEO_SETTINGS = {
+  videoAutoplay: true,
+  videoControls: false,
+  videoLoop: false,
+  videoMuted: true,
+};
+
+/**
+ * Install the Foundry globals used by the chat media modules.
+ * @param {{isGM?: boolean, settings?: Record<string, unknown>, permissions?: number[] | null}} [options]
+ * @returns {{settings: Record<string, unknown>, warnings: string[]}}
+ */
+function installFoundry({ isGM = true, settings = {}, permissions = [1, 2] } = {}) {
+  const warnings = [];
+  const values = { ...settings };
+  globalThis.game = {
+    user: { isGM, role: 1, viewedScene: "scene-1" },
+    i18n: { localize: (key) => key },
+    permissions: permissions ? { FILES_UPLOAD: permissions } : {},
+    settings: {
+      get(namespace, key) {
+        assert.equal(namespace, MODULE_ID);
+        return values[key];
+      },
+    },
+  };
+  globalThis.ui = { notifications: { warn: (message) => warnings.push(message) } };
+  globalThis.CONST = { CHAT_MESSAGE_STYLES: { IC: 4 } };
+  return { settings: values, warnings };
+}
+
+/** Remove the Foundry globals installed for a test. */
+function clearFoundry() {
+  delete globalThis.game;
+  delete globalThis.ui;
+  delete globalThis.CONST;
+  delete globalThis.foundry;
+}
+
+/**
+ * Build a minimal sidebar stand-in for the jQuery wrappers.
+ * @returns {{find: () => {addClass: () => void}}}
+ */
+const fakeSidebar = () => ({ find: () => ({ addClass: () => {} }) });
+
+test("media sources are classified by extension, including query strings and fragments", () => {
+  for (const source of ["clip.mp4", "CLIP.MP4", "clip.webm", "clip.m4v", "clip.ogv"]) {
+    assert.equal(isVideo(source), true, source);
+  }
+  for (const source of ["clip.png", "clip", "https://cdn.example/clip", "clip.mp4.png"]) {
+    assert.equal(isVideo(source), false, source);
+  }
+  assert.equal(isVideo("https://cdn.example/clip.mp4?token=abc"), true);
+  assert.equal(isVideo("https://cdn.example/clip.mp4#t=10"), true);
+
+  assert.equal(getVideoType("clip.webm"), "video/webm");
+  assert.equal(getVideoType("clip.OGV"), "video/ogg");
+  assert.equal(getVideoType("clip.mp4"), "video/mp4");
+  assert.equal(getVideoType("clip.m4v"), "video/mp4");
+});
+
+test("chat commands are parsed into their command and argument groups", () => {
+  const [imageCommand, imageMatch] = ChatResolver._parseChatMessage("cimage https://cdn.example/a.png a note");
+  assert.equal(imageCommand, "cimage");
+  assert.equal(imageMatch[1], "cimage ");
+  assert.equal(imageMatch[2], "");
+  assert.equal(imageMatch[3], "https://cdn.example/a.png a note");
+
+  const [videoCommand, videoMatch] = ChatResolver._parseChatMessage("CVIDEO https://cdn.example/a.mp4");
+  assert.equal(videoCommand, "cvideo");
+  assert.equal(videoMatch[3], "https://cdn.example/a.mp4");
+
+  assert.deepEqual(ChatResolver._parseChatMessage("plain message"), ["none", ["plain message", "", "plain message"]]);
+  assert.equal(ChatResolver._parseChatMessage(""), "");
+});
+
+test("image commands render one element per unique supported source", (t) => {
+  installFoundry();
+  t.after(clearFoundry);
+
+  const single = ChatResolver._processMessageImage("cimage https://cdn.example/a.png");
+  assert.ok(single.includes('<div class="chat-media-image">'));
+  assert.ok(single.includes('data-src="https://cdn.example/a.png"'));
+  assert.ok(single.includes(`alt="${MODULE_ID}.unableToLoadImage"`));
+
+  const duplicated = ChatResolver._processMessageImage("cimage https://cdn.example/a.png https://cdn.example/a.png");
+  assert.equal(duplicated.split('<div class="chat-media-image">').length - 1, 1);
+
+  const base64 = ChatResolver._processMessageImage("cimage data:image/png;base64,AAAA");
+  assert.ok(base64.includes("data:image/png;base64,AAAA"));
+
+  assert.equal(ChatResolver._processMessageImage("hello world"), "hello world");
+});
+
+test("video commands render the configured playback attributes", (t) => {
+  const { settings } = installFoundry({ settings: VIDEO_SETTINGS });
+  t.after(clearFoundry);
+
+  const first = ChatResolver._processMessageVideo("cvideo https://cdn.example/a.mp4");
+  assert.ok(first.includes("<video"));
+  assert.ok(first.includes(" autoplay"));
+  assert.ok(first.includes(" muted"));
+  assert.equal(first.includes(" loop"), false);
+  assert.equal(first.includes(" controls"), false);
+  assert.ok(first.includes('type="video/mp4"'));
+
+  settings.videoAutoplay = false;
+  settings.videoLoop = true;
+  settings.videoMuted = false;
+  settings.videoControls = true;
+
+  const second = ChatResolver._processMessageVideo("cvideo https://cdn.example/a.webm");
+  assert.equal(second.includes(" autoplay"), false);
+  assert.equal(second.includes(" muted"), false);
+  assert.ok(second.includes(" loop"));
+  assert.ok(second.includes(" controls"));
+  assert.ok(second.includes('type="video/webm"'));
+});
+
+test("the chat command hook records the media flags for GM users", (t) => {
+  installFoundry();
+  t.after(clearFoundry);
+
+  const chatData = {};
+  const handled = ChatResolver.onChatMessage(null, "cimage https://cdn.example/a.png hello\nworld", chatData);
+
+  assert.equal(handled, true);
+  assert.deepEqual(chatData.flags[MODULE_ID], { urls: "https://cdn.example/a.png", subType: 0 });
+  assert.equal(chatData.style, 4);
+  assert.deepEqual(chatData.speaker, { alias: "", scene: "scene-1" });
+  assert.equal(chatData.content, "https://cdn.example/a.png hello<br>world");
+});
+
+test("players and unknown commands leave the message data untouched", (t) => {
+  installFoundry({ isGM: false });
+  t.after(clearFoundry);
+
+  const playerData = {};
+  assert.equal(ChatResolver.onChatMessage(null, "cimage https://cdn.example/a.png", playerData), true);
+  assert.equal(playerData.flags, undefined);
+  assert.equal(playerData.style, undefined);
+
+  globalThis.game.user.isGM = true;
+  const plainData = {};
+  assert.equal(ChatResolver.onChatMessage(null, "hello there", plainData), true);
+  assert.equal(plainData.flags, undefined);
+  assert.equal(plainData.style, undefined);
+});
+
+test("pre-create rewrites the message content for the media sub-types", (t) => {
+  installFoundry({ settings: VIDEO_SETTINGS });
+  t.after(clearFoundry);
+
+  const imageMessage = { content: "cimage https://cdn.example/a.png", _source: {} };
+  const imageOptions = {};
+  const imageContent = ChatResolver.onPreCreateChatMessage(
+    imageMessage,
+    { content: "cimage https://cdn.example/a.png", flags: { [MODULE_ID]: { subType: 0 } } },
+    imageOptions,
+  );
+  assert.ok(imageContent.includes('<div class="chat-media-image">'));
+  assert.equal(imageMessage.content, imageContent);
+  assert.equal(imageMessage._source.content, imageContent);
+  assert.equal(imageOptions.chatBubble, false);
+
+  const videoMessage = { content: "cvideo https://cdn.example/a.mp4", _source: {} };
+  const videoContent = ChatResolver.onPreCreateChatMessage(
+    videoMessage,
+    { content: "cvideo https://cdn.example/a.mp4", flags: { [MODULE_ID]: { subType: 1 } } },
+    {},
+  );
+  assert.ok(videoContent.includes("<video"));
+
+  assert.equal(ChatResolver.onPreCreateChatMessage({}, undefined, {}), undefined);
+  assert.equal(ChatResolver.onPreCreateChatMessage({}, "plain", {}), "plain");
+  assert.equal(ChatResolver.onPreCreateChatMessage({}, { content: "plain" }, {}), "plain");
+});
+
+test("render hooks mark media messages with the shared class", (t) => {
+  installFoundry();
+  t.after(clearFoundry);
+
+  const added = [];
+  const html = { classList: { add: (className) => added.push(className) } };
+  ChatResolver.onRenderChatMessageHTML(null, html, { message: { flags: { [MODULE_ID]: { subType: 0 } } } });
+  ChatResolver.onRenderChatMessageHTML(null, html, { message: { flags: { [MODULE_ID]: { subType: 1 } } } });
+  assert.deepEqual(added, ["chat-media-image", "chat-media-image"]);
+
+  const untouched = [];
+  ChatResolver.onRenderChatMessageHTML(
+    null,
+    { classList: { add: (name) => untouched.push(name) } },
+    { message: { flags: {} } },
+  );
+  assert.deepEqual(untouched, []);
+});
+
+test("the popout class stays importable without a Foundry runtime and detects videos", () => {
+  assert.equal(MediaPopout.PARTS.popout.template, `${MODULE_PATH}/templates/media-popout-dialog.hbs`);
+  assert.equal(new MediaPopout("https://cdn.example/a.mp4").video, true);
+  assert.equal(new MediaPopout("https://cdn.example/a.png").video, false);
+});
+
+test("chat message clicks are ignored when Foundry provides no image popout", () => {
+  const listeners = [];
+  const image = { addEventListener: (type, listener) => listeners.push({ listener, type }) };
+  const html = { querySelectorAll: (selector) => (selector === ".chat-media-image img" ? [image] : []) };
+
+  initChatMessage(html);
+
+  assert.equal(listeners.length, 1);
+  assert.equal(listeners[0].type, "click");
+  listeners[0].listener({ currentTarget: { dataset: { src: "https://cdn.example/a.png" } } });
+});
+
+test("unsupported files are skipped without touching the browser file reader", (t) => {
+  installFoundry();
+  const warnings = [];
+  const originalWarn = console.warn;
+  console.warn = (...values) => warnings.push(values.join(" "));
+  t.after(() => {
+    console.warn = originalWarn;
+    clearFoundry();
+  });
+
+  processFiles([{ name: "notes.txt", type: "text/plain" }], fakeSidebar());
+
+  assert.equal(warnings.length, 1);
+  assert.ok(warnings[0].includes("notes.txt"));
+  assert.deepEqual(getImageQueue(), []);
+});
+
+test("paste and drop payloads degrade safely without a DOM parser", async (t) => {
+  installFoundry();
+  t.after(clearFoundry);
+  const sidebar = fakeSidebar();
+
+  assert.equal(await processDropAndPasteImages(null, sidebar), undefined);
+  assert.equal(
+    await processDropAndPasteImages({ getData: () => '<img src="https://static.wikia.example/a.png">' }, sidebar),
+    undefined,
+  );
+  assert.equal(await processDropAndPasteImages({ getData: () => "", items: [] }, sidebar), undefined);
+});
+
+test("the upload queue starts empty and clears through the sidebar helpers", () => {
+  assert.deepEqual(getImageQueue(), []);
+  removeAllFromQueue(fakeSidebar());
+  assert.deepEqual(getImageQueue(), []);
+});
+
+test("random identifiers are unique lowercase tokens", () => {
+  const identifiers = new Set();
+  for (let index = 0; index < 100; index++) {
+    const identifier = randomString();
+    assert.match(identifier, /^[a-z0-9]+$/u);
+    assert.ok(identifier.length > 0 && identifier.length <= 26);
+    identifiers.add(identifier);
+  }
+  assert.equal(identifiers.size, 100);
+});
+
+test("upload permission checks follow the Foundry role list and warn once", (t) => {
+  const { warnings } = installFoundry({ permissions: [1, 2] });
+  t.after(clearFoundry);
+
+  assert.equal(userCanUpload(), true);
+  assert.deepEqual(warnings, []);
+
+  globalThis.game.user.role = 3;
+  assert.equal(userCanUpload(), false);
+  assert.equal(warnings.length, 1);
+  assert.equal(warnings[0], `${MODULE_ID}.uploadPermissions`);
+
+  assert.equal(userCanUpload(true), false);
+  assert.equal(warnings.length, 1);
+
+  globalThis.game.permissions = {};
+  assert.equal(userCanUpload(), false);
+  assert.equal(warnings.length, 2);
+
+  assert.equal(i18n("uploadPermissions"), `${MODULE_ID}.uploadPermissions`);
+});

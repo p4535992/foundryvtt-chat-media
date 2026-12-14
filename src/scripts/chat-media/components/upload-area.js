@@ -5,7 +5,7 @@
 
 /** @import { JQuery } from "../../types.js" */
 
-import { before, create, find } from "../utils/JqueryWrappers.js";
+import { before, create, find } from "../utils/jquery-wrappers.js";
 
 /**
  * Build the empty upload area.
@@ -43,6 +43,8 @@ const setupHorizontalScrolling = (uploadArea) => {
  * @returns {void}
  */
 export const initUploadArea = (sidebar) => {
+  if (find("#chat-media-chat-upload-area", sidebar)[0]) return;
+
   const uploadArea = createUploadArea();
   const chatMessage = find("#chat-message", sidebar);
 

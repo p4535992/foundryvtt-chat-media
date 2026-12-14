@@ -4,7 +4,7 @@
  */
 
 import { MODULE_ID, translationKey } from "../constants.js";
-import { ORIGIN_FOLDER } from "./utils/Utils.js";
+import { ORIGIN_FOLDER } from "./utils/utils.js";
 
 /** Module-scoped setting keys for chat media. */
 export const MEDIA_SETTING_KEYS = Object.freeze({

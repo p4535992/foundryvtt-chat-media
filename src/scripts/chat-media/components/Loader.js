@@ -5,7 +5,7 @@
 
 /** @import { JQuery } from "../../types.js" */
 
-import { append, attr, create, find, focus, remove, removeAttr } from "../utils/JqueryWrappers.js";
+import { append, attr, create, find, focus, remove, removeAttr } from "../utils/jquery-wrappers.js";
 
 /**
  * Disable or re-enable the chat input.
