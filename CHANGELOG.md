@@ -31,6 +31,7 @@
 
 - Fixed the player client failing its `ready` initialization when the upload folder was missing: `createUploadFolder` now skips clients without the upload permission and logs a failed folder creation instead of throwing from the ready hook.
 - Fixed the upload button never appearing on Foundry 13 and 14: the button and its hidden file input are now appended to `#chat-controls .control-buttons`, because the `#roll-privacy` anchor used before no longer exists, and they fall back to the legacy anchor and then to the chat input.
+- Fixed the upload pipeline failing when a queued media id started with a digit: `removeAllFromQueue` and the remove button now match the preview by `id` instead of building a CSS selector, so the message is created and the queue is emptied instead of throwing a `SyntaxError`.
 
 ### Removed
 

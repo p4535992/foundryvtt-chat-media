@@ -67,6 +67,15 @@ const isAllowedFile = (file) => {
 };
 
 /**
+ * Find the queued preview of one media entry without building a CSS selector from its id.
+ * @param {HTMLElement} root
+ * @param {string} id
+ * @returns {HTMLElement | undefined}
+ */
+const findPreview = (root, id) =>
+  [...root.querySelectorAll(".chat-media-upload-area-image")].find((element) => element.id === id);
+
+/**
  * Build the preview element from its markup.
  * @param {string} html
  * @returns {HTMLElement | null}
@@ -122,7 +131,7 @@ const createMediaPreview = ({ imageSrc, id, type }) => {
 
 const addEventToRemoveButton = (removeButton, saveValue, uploadArea) => {
   const removeEventHandler = () => {
-    const image = uploadArea.querySelector(`#${saveValue.id}`);
+    const image = findPreview(uploadArea, saveValue.id);
     image?.remove();
     imageQueue = imageQueue.filter((imgData) => saveValue.id !== imgData.id);
 
@@ -358,7 +367,7 @@ export const removeAllFromQueue = (sidebar) => {
     const imageData = imageQueue.pop();
     if (!imageData) continue;
 
-    sidebar.querySelector(`#${imageData.id}`)?.remove();
+    findPreview(sidebar, imageData.id)?.remove();
   }
 
   sidebar.querySelector("#chat-media-chat-upload-area")?.classList.add("hidden");
