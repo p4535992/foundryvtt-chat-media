@@ -15,6 +15,24 @@ const RESTRICTED_DOMAINS = ["static.wikia"];
 /** A paste or drop queues one media at a time; extra payload entries are ignored. */
 const PAYLOAD_MEDIA_LIMIT = 1;
 
+/** Use the response type because a signed image URL may have no extension. */
+const MEDIA_EXTENSIONS = new Map([
+  ["image/apng", "apng"],
+  ["image/avif", "avif"],
+  ["image/bmp", "bmp"],
+  ["image/gif", "gif"],
+  ["image/jpeg", "jpeg"],
+  ["image/jpg", "jpg"],
+  ["image/png", "png"],
+  ["image/svg+xml", "svg"],
+  ["image/tiff", "tiff"],
+  ["image/webp", "webp"],
+  ["video/mp4", "mp4"],
+  ["video/ogg", "ogv"],
+  ["video/webm", "webm"],
+  ["video/x-m4v", "m4v"],
+]);
+
 /** Parser reused to read HTML pasted into the chat. */
 let domParser;
 
@@ -243,6 +261,40 @@ const uploadFile = async (saveValue) => {
   }
 };
 
+/**
+ * Turn a browser-only or external image source into a file for the normal upload pipeline.
+ * Keep existing Foundry URLs and fall back to the link if the host blocks the download.
+ * @param {string} source
+ * @param {string} id
+ * @returns {Promise<File | null>}
+ */
+const fetchMediaFile = async (source, id) => {
+  try {
+    const url = new URL(source);
+    if (url.protocol === "http:" || url.protocol === "https:") {
+      if (url.origin === globalThis.location?.origin || url.username || url.password) return null;
+    } else if (url.protocol !== "blob:" && url.protocol !== "data:") {
+      return null;
+    }
+
+    const response = await fetch(source, {
+      credentials: "omit",
+      referrerPolicy: "no-referrer",
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!response.ok) return null;
+    const type = response.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
+    const extension = MEDIA_EXTENSIONS.get(type);
+    if (!extension) return null;
+
+    const blob = await response.blob();
+    return blob.size ? new File([blob], `${id}.${extension}`, { type }) : null;
+  } catch {
+    logger.debug("Could not fetch the pasted or dropped media. Keeping the original link.");
+    return null;
+  }
+};
+
 const addImageToQueue = async (saveValue, sidebar) => {
   const uploadingStates = getUploadingStates(sidebar);
 
@@ -250,6 +302,14 @@ const addImageToQueue = async (saveValue, sidebar) => {
   try {
     const uploadArea = sidebar.querySelector("#chat-media-chat-upload-area");
     if (!uploadArea) return;
+
+    if (!saveValue.file && userCanUpload(true)) {
+      const file = await fetchMediaFile(saveValue.imageSrc, saveValue.id);
+      if (file) {
+        saveValue.file = file;
+        saveValue.type = file.type;
+      }
+    }
 
     if (saveValue.file) {
       if (!userCanUpload()) return;
@@ -328,7 +388,6 @@ export const processDropAndPasteImages = async (eventData, sidebar) => {
   const extractUrlFromEventData = (payload) => {
     try {
       const html = payload.getData("text/html");
-      logger.debug("HTML data from the paste or drop event.", html);
       if (!html) return null;
 
       const images = getDomParser().parseFromString(html, "text/html").querySelectorAll("img");
@@ -336,7 +395,6 @@ export const processDropAndPasteImages = async (eventData, sidebar) => {
 
       const imageUrls = [...images].map((img) => img.src);
       const imagesContainRestrictedDomains = imageUrls.some((iu) => RESTRICTED_DOMAINS.some((rd) => iu.includes(rd)));
-      logger.debug("Image URLs found in the payload.", imageUrls, imagesContainRestrictedDomains);
       return imagesContainRestrictedDomains ? null : imageUrls;
     } catch (error) {
       logger.debug("Could not read image URLs from the payload.", error);
@@ -345,38 +403,14 @@ export const processDropAndPasteImages = async (eventData, sidebar) => {
   };
 
   /**
-   * Queue every URL found in the payload.
-   * @param {string[]} urls
-   * @returns {Promise<void>}
-   */
-  const urlsFromEventDataHandler = async (urls) => {
-    for (let i = 0; i < urls.length; i++) {
-      const url = urls[i];
-      const saveValue = { imageSrc: url, id: randomString() };
-      await addImageToQueue(saveValue, sidebar);
-    }
-  };
-
-  const urls = extractUrlFromEventData(eventData);
-  if (urls && urls.length) {
-    const urlsToQueue = limitPayloadMedia(urls);
-    if (urlsToQueue.length < urls.length) {
-      logger.debug("The payload carried more than one media; only the first one is queued.", {
-        received: urls.length,
-        queued: urlsToQueue.length,
-      });
-    }
-    logger.debug("Queueing the URLs found in the payload.", urlsToQueue);
-    return await urlsFromEventDataHandler(urlsToQueue);
-  }
-
-  /**
    * Read the supported files from the payload.
    * @param {DataTransfer} payload
    * @returns {File[]}
    */
   const extractFilesFromEventData = (payload) => {
     logger.debug("Extracting files from the paste or drop payload.", payload);
+
+    if (payload.files?.length) return Array.from(payload.files).filter(isAllowedFile);
 
     if (!payload.items) {
       logger.debug("The payload has no items.");
@@ -420,6 +454,7 @@ export const processDropAndPasteImages = async (eventData, sidebar) => {
     return files;
   };
 
+  // Browsers often include both the actual file and a private URL that other players cannot open.
   const filesExtracted = extractFilesFromEventData(eventData);
   if (filesExtracted && filesExtracted.length) {
     const filesToQueue = limitPayloadMedia(filesExtracted);
@@ -430,7 +465,15 @@ export const processDropAndPasteImages = async (eventData, sidebar) => {
       });
     }
     logger.debug("Queueing the files found in the payload.", filesToQueue);
-    return await processFiles(filesToQueue, sidebar);
+    return processFiles(filesToQueue, sidebar);
+  }
+
+  const urls = extractUrlFromEventData(eventData);
+  if (urls?.length) {
+    for (const imageSrc of limitPayloadMedia(urls)) {
+      await addImageToQueue({ imageSrc, id: randomString() }, sidebar);
+    }
+    return;
   }
 
   logger.debug("The paste or drop payload carried no supported media.");

@@ -18,7 +18,7 @@
 
 ## Summary
 
-Chat Media adds image, video and audio support to the chat log. Pasted files, dropped files, and image or video URLs are uploaded to the configured Foundry folder and rendered as chat media.
+Chat Media adds images, video and audio to the chat log. Files are uploaded to the configured Foundry folder. Chat commands can also display media directly from a URL.
 
 The module is an upgrade of [Chat Images](https://github.com/bmarian/chat-images).
 
@@ -38,7 +38,11 @@ cvideo <URL TO VIDEO>
 
 ### Upload from the chat sidebar
 
-The chat sidebar gains an upload button, a drag and drop area, and paste handling for media files. A drag and drop or a paste queues the first media of the payload only, while the upload button still accepts a multi-file selection. Every queued file is compressed in the browser before the upload: images are re-encoded to WebP with the alpha channel preserved, videos are transcoded to WebM through WebCodecs, and audio files are transcoded to Ogg Opus. Animated GIF/APNG files are re-encoded as loopable WebM videos by default, with their transparency flattened; the _Convert animated GIFs to WebM_ setting turns that off and uploads them unchanged. SVG vector graphics and formats the browser cannot decode are always uploaded unchanged. A file is always kept when compression fails or produces a bigger result. A media whose compressed result is still larger than the _Maximum upload size_ setting (5 MB by default, `0` disables the limit) is not uploaded and the client is warned; a file that the compression brings under the limit is uploaded with a notice.
+The upload button accepts multiple files. Pasting or dropping media queues only the first supported file. When the clipboard also contains an image URL, the file takes priority so other players can see the image without access to the original site.
+
+If the pasted or dropped HTML contains only an image link, Chat Media tries to upload a copy when you have upload permission. Images already hosted on the Foundry server keep their existing paths. If the remote site blocks the download, the message keeps the original link and each player needs access to it.
+
+Every queued file is compressed in the browser before the upload: images are re-encoded to WebP with the alpha channel preserved, videos are transcoded to WebM through WebCodecs, and audio files are transcoded to Ogg Opus. Animated GIF/APNG files are re-encoded as loopable WebM videos by default, with their transparency flattened; the _Convert animated GIFs to WebM_ setting turns that off and uploads them unchanged. SVG vector graphics and formats the browser cannot decode are always uploaded unchanged. A file is always kept when compression fails or produces a bigger result. A media whose compressed result is still larger than the _Maximum upload size_ setting (5 MB by default, `0` disables the limit) is not uploaded and the client is warned; a file that the compression brings under the limit is uploaded with a notice.
 
 Any image the browser can decode becomes WebP: PNG, JPEG, WebP, AVIF, BMP and ICO, plus HEIC where the platform decodes it. Any video container mediabunny can demux becomes WebM: MP4, M4V, MOV, WebM, MKV, OGG, MPEG-TS and 3GP. Any audio file mediabunny can demux becomes Ogg Opus: MP3, WAV, M4A, AAC, FLAC, Ogg, Opus and WebM audio, so a queued song is stored smaller and plays from the chat message with its own player. The WebP encoder falls back to a vendored libwebp build on browsers without native WebP encoding, so Firefox and Safari compress images too; video and audio transcoding still require WebCodecs, and audio is converted only when the browser can play Ogg back, so a client without that support uploads the original file. SVG and TIFF stay untouched, because rasterizing a vector graphic would be a downgrade and Chromium has no TIFF decoder.
 

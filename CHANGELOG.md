@@ -6,6 +6,10 @@
 
 - Added Russian translations for media controls, upload notices and module settings. Thanks to nPocTo_4eJI and evsey9 for the original translation in [#19](https://github.com/p4535992/foundryvtt-chat-media/pull/19).
 
+### Fixed
+
+- Pasting or dropping an image now uploads the file even when the clipboard also contains a private URL. For HTML images without a file, Chat Media tries to upload a copy and keeps the link if the download fails. Thanks to ChrisRosser for [#20](https://github.com/p4535992/foundryvtt-chat-media/pull/20).
+
 ## [14.1.0] - 2026-12-14
 
 ### Added
