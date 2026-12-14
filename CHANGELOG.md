@@ -12,6 +12,8 @@
 
 - Moved the feature code under `src/scripts/chat-media/`, split into `components`, `processors`, `share-media`, `lib`, and `utils`.
 - Renamed the chat media sources to the template's kebab-case file convention: `chat-resolver.js`, `chat-message.js`, `chat-sidebar.js`, `upload-area.js`, `upload-button.js`, `loader.js`, `file-processor.js`, `media-popout.js`, `jquery-wrappers.js`, and `utils.js`.
+- Collected the media sources through one `collectSources` helper shared by the image and video renderers, replacing four copies of the token cleanup.
+- Stored only the media sub-type in the message flags; the write-only `urls` copy was dropped.
 - Registered the module settings from `src/scripts/chat-media/settings.js` and the chat hooks from `src/scripts/chat-media/hooks.js`.
 - Consolidated the styles into `src/styles/module.scss` and the translations into `src/lang/en.json` and `src/lang/pt-BR.json`.
 - Routed runtime logging through the shared `src/scripts/logger.js` logger.
@@ -27,6 +29,7 @@
 - Dropped the legacy `vite.config.mjs`, `.eslintrc.json`, `.eslintignore`, `tsconfig.json`, and `utils/` pack scripts, superseded by the template toolchain.
 - Removed the unused `src/languages/` folder and the per-file style sheets now merged into `src/styles/module.scss`.
 - Dropped the unused `browser-image-compression.d.ts` declaration, because the source contract accepts only JavaScript runtime files under `src/`.
+- Removed the unused `onRenderChatMessage` jQuery renderer and the unreachable `MULTILINE_COMMANDS` branch of `_parseChatMessage`, which only listed roll commands absent from `PATTERNS`.
 
 ## Legacy history
 

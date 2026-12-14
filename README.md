@@ -123,6 +123,8 @@ vite.config.js                JavaScript Vite configuration
 
 `src/` contains the authored runtime and resources. The package declares `main: "module.js"`; Foundry loads the generated entry listed in `src/module.json.esmodules`.
 
+The scripts are split into two layers. The template layer (`api.js`, `module-registry.js`, `settings.js`, `settings-reset.js`, `handlebars-helpers.js`, `wrappers.js`, `socket/`, `hooks/`, `applications/`) is kept byte-comparable with `foundryvtt-module-template` and tracked in `upstream.json`; its only runtime consumer is the `getStatus` query registered in `socket/handlers.js`. The functional layer under `chat-media/` holds the chat commands, the upload pipeline, and the media popout. Change the functional layer for chat media behavior; treat the template layer as the shared public surface and compare it with `npm run upstream:check` before editing it.
+
 ## Development commands
 
 Generate declarations from the annotated JavaScript sources with `npm run types`. Run `npm run types:check` to compile an example consumer and `npm run docs` to generate the searchable HTML API reference. Both checks run in `npm run check`. See [the development guide](wiki/development.md#types-and-api-documentation).

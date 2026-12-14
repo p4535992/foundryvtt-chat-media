@@ -3,8 +3,6 @@
  * @module
  */
 
-/** @import { JQuery } from "../../types.js" */
-
 import { MODULE_ID } from "../../constants.js";
 import { getVideoType } from "../lib/lib.js";
 import { i18n } from "../utils/utils.js";
@@ -22,6 +20,31 @@ import { getMediaSetting } from "../settings.js";
  * You should have received a copy of the MIT license with this file. If not, please visit:
  * https://mit-license.org/
  */
+
+/**
+ * Collect the unique media sources referenced by a chat command message.
+ * @param {string} message
+ * @param {RegExp} commandPattern
+ * @param {RegExp} sourcePattern
+ * @param {RegExp} base64Pattern
+ * @returns {string[]}
+ */
+function collectSources(message, commandPattern, sourcePattern, base64Pattern) {
+  const sources = [];
+  // split by one or more whitespace characters regex - \s+
+  for (const token of message.replaceAll(commandPattern, "").split(/\s+/)) {
+    // Remove quotes or brackets around the src url
+    const source = token
+      .replaceAll('data-src="', "")
+      .replaceAll('src="', "")
+      .replace(/^["'([](.*?)["')\]]$/, "$1");
+    if (source.includes("alt=")) continue;
+    if (!source.match(sourcePattern) && !source.match(base64Pattern)) continue;
+    if (!sources.includes(source)) sources.push(source);
+  }
+  return sources;
+}
+
 /**
  * Translate the cimage and cvideo chat commands into media messages.
  */
@@ -75,33 +98,12 @@ export class ChatResolver {
         // Remove quotes or brackets around the speaker's name.
         const alias = match[2].replace(/^["'([](.*?)["')\]]$/, "$1");
 
-        const newMessage = message.replaceAll(ChatResolver._REPLACE_PATTERNS.cimage, "");
-        // split by one or more whitespace characters regex - \s+
-        const imagesToCheck = newMessage.split(/\s+/);
-        const images = [];
-        for (const src of imagesToCheck) {
-          // Remove quotes or brackets around the src url
-          let srcCleaned = src;
-          srcCleaned = srcCleaned.replaceAll('data-src="', "");
-          srcCleaned = srcCleaned.replaceAll('src="', "");
-          srcCleaned = srcCleaned.replace(/^["'([](.*?)["')\]]$/, "$1");
-          if (srcCleaned.match(ChatResolver.imageReg) || srcCleaned.match(ChatResolver.imageRegBase64)) {
-            if (!images.includes(srcCleaned) && !srcCleaned.includes("alt=")) {
-              images.push(srcCleaned);
-            }
-          }
-        }
-
         chatData.flags ??= {};
-        chatData.flags[MODULE_ID] = {
-          urls: images.toString(),
-          subType: ChatResolver.CHAT_MESSAGE_SUB_TYPES.CIMAGE,
-        };
+        chatData.flags[MODULE_ID] = { subType: ChatResolver.CHAT_MESSAGE_SUB_TYPES.CIMAGE };
 
         chatData.style = CONST.CHAT_MESSAGE_STYLES?.IC || CONST.CHAT_MESSAGE_TYPES?.IC;
         chatData.speaker = { alias: alias, scene: game.user.viewedScene };
         chatData.content = match[3].replace(/\n/g, "<br>");
-        // Fall through...
 
         return true;
       }
@@ -114,33 +116,12 @@ export class ChatResolver {
         // Remove quotes or brackets around the speaker's name.
         const alias = match[2].replace(/^["'([](.*?)["')\]]$/, "$1");
 
-        const newMessage = message.replaceAll(ChatResolver._REPLACE_PATTERNS.cvideo, "");
-        // split by one or more whitespace characters regex - \s+
-        const videosToCheck = newMessage.split(/\s+/);
-        const videos = [];
-        for (const src of videosToCheck) {
-          // Remove quotes or brackets around the src url
-          let srcCleaned = src;
-          srcCleaned = srcCleaned.replaceAll('data-src="', "");
-          srcCleaned = srcCleaned.replaceAll('src="', "");
-          srcCleaned = srcCleaned.replace(/^["'([](.*?)["')\]]$/, "$1");
-          if (srcCleaned.match(ChatResolver.videoReg) || srcCleaned.match(ChatResolver.videoRegBase64)) {
-            if (!videos.includes(srcCleaned) && !srcCleaned.includes("alt=")) {
-              videos.push(srcCleaned);
-            }
-          }
-        }
-
         chatData.flags ??= {};
-        chatData.flags[MODULE_ID] = {
-          urls: videos.toString(),
-          subType: ChatResolver.CHAT_MESSAGE_SUB_TYPES.CVIDEO,
-        };
+        chatData.flags[MODULE_ID] = { subType: ChatResolver.CHAT_MESSAGE_SUB_TYPES.CVIDEO };
 
         chatData.style = CONST.CHAT_MESSAGE_STYLES?.IC || CONST.CHAT_MESSAGE_TYPES?.IC;
         chatData.speaker = { alias: alias, scene: game.user.viewedScene };
         chatData.content = match[3].replace(/\n/g, "<br>");
-        // Fall through...
 
         return true;
       }
@@ -209,23 +190,13 @@ export class ChatResolver {
     if (!message.match(ChatResolver.imageMarkdownReg)) {
       return message;
     }
-    const newMessage = message.replaceAll(ChatResolver._REPLACE_PATTERNS.cimage, "");
-    // split by one or more whitespace characters regex - \s+
-    const imagesToCheck = newMessage.split(/\s+/);
-    const images = [];
-    for (const src of imagesToCheck) {
-      // Remove quotes or brackets around the src url
-      let srcCleaned = src;
-      srcCleaned = srcCleaned.replaceAll('data-src="', "");
-      srcCleaned = srcCleaned.replaceAll('src="', "");
-      srcCleaned = srcCleaned.replace(/^["'([](.*?)["')\]]$/, "$1");
-      if (srcCleaned.match(ChatResolver.imageReg) || srcCleaned.match(ChatResolver.imageRegBase64)) {
-        if (!images.includes(srcCleaned) && !srcCleaned.includes("alt=")) {
-          images.push(srcCleaned);
-        }
-      }
-    }
-    if (images?.length <= 0) {
+    const images = collectSources(
+      message,
+      ChatResolver._REPLACE_PATTERNS.cimage,
+      ChatResolver.imageReg,
+      ChatResolver.imageRegBase64,
+    );
+    if (!images.length) {
       return message;
     }
     let imageTemplate = ``;
@@ -255,23 +226,13 @@ export class ChatResolver {
     const muted = getMediaSetting("videoMuted");
     const controls = getMediaSetting("videoControls");
 
-    const newMessage = message.replaceAll(ChatResolver._REPLACE_PATTERNS.cvideo, "");
-    // split by one or more whitespace characters regex - \s+
-    const videosToCheck = newMessage.split(/\s+/);
-    const videos = [];
-    for (const src of videosToCheck) {
-      // Remove quotes or brackets around the src url
-      let srcCleaned = src;
-      srcCleaned = srcCleaned.replaceAll('data-src="', "");
-      srcCleaned = srcCleaned.replaceAll('src="', "");
-      srcCleaned = srcCleaned.replace(/^["'([](.*?)["')\]]$/, "$1");
-      if (srcCleaned.match(ChatResolver.videoReg) || srcCleaned.match(ChatResolver.videoRegBase64)) {
-        if (!videos.includes(srcCleaned) && !srcCleaned.includes("alt=")) {
-          videos.push(srcCleaned);
-        }
-      }
-    }
-    if (videos?.length <= 0) {
+    const videos = collectSources(
+      message,
+      ChatResolver._REPLACE_PATTERNS.cvideo,
+      ChatResolver.videoReg,
+      ChatResolver.videoRegBase64,
+    );
+    if (!videos.length) {
       return message;
     }
     let videoTemplate = ``;
@@ -324,77 +285,17 @@ export class ChatResolver {
   }
 
   /**
-   * Mark a jQuery-rendered message element as chat media.
-   * @param {object} chatMessage
-   * @param {JQuery} html
-   * @param {object} messageData
-   * @returns {void}
-   */
-  static onRenderChatMessage(chatMessage, html, messageData) {
-    if (!messageData.message.flags) {
-      if (
-        chatMessage?.content &&
-        (chatMessage?.content.startsWith("cimage") || chatMessage?.content.startsWith("cvideo")) &&
-        $(chatMessage.content).find(".chat-media-image")
-      ) {
-        messageData.message.flags ??= {};
-        messageData.message.flags[MODULE_ID] = { subType: ChatResolver.CHAT_MESSAGE_SUB_TYPES.CIMAGE };
-
-        messageData.message.style = CONST.CHAT_MESSAGE_STYLES?.IC || CONST.CHAT_MESSAGE_TYPES?.IC;
-      }
-    }
-
-    switch (messageData.message.flags[MODULE_ID]?.subType) {
-      case ChatResolver.CHAT_MESSAGE_SUB_TYPES.CIMAGE: {
-        html.addClass("chat-media-image");
-        return;
-      }
-      case ChatResolver.CHAT_MESSAGE_SUB_TYPES.CVIDEO: {
-        html.addClass("chat-media-image");
-        return;
-      }
-      default: {
-        break;
-      }
-    }
-  }
-
-  /**
-   * The set of commands that can be processed over multiple lines.
-   * @type {Set<string>}
-   */
-  static MULTILINE_COMMANDS = new Set(["roll", "gmroll", "blindroll", "selfroll", "publicroll"]);
-
-  /**
    * Identify the chat command contained in the message.
    * @param {string} message
    * @returns {[string, RegExpMatchArray | null[]] | string | undefined}
    */
   static _parseChatMessage(message) {
-    // Iterate over patterns, finding the first match
-    // for ( const [command, rgx] of Object.entries(ChatResolver.PATTERNS) ) {
-    //   const match = message.match(rgx)
-    //   if (match) {
-    //     return [command, match]
-    //   }
-    // }
-    // return [undefined, undefined]
     if (!message) {
       return message;
     }
     for (const [rule, rgx] of Object.entries(ChatResolver.PATTERNS)) {
-      // For multi-line matches, the first line must match
-      if (this.MULTILINE_COMMANDS.has(rule)) {
-        const lines = message.split("\n");
-        if (rgx.test(lines[0])) {
-          return [rule, lines.map((l) => l.match(rgx))];
-        }
-      }
-      // For single-line matches, match directly
-      else {
-        const match = message.match(rgx);
-        if (match) return [rule, match];
-      }
+      const match = message.match(rgx);
+      if (match) return [rule, match];
     }
     return ["none", [message, "", message]];
   }

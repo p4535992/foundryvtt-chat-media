@@ -110,6 +110,9 @@ test("image commands render one element per unique supported source", (t) => {
   const base64 = ChatResolver._processMessageImage("cimage data:image/png;base64,AAAA");
   assert.ok(base64.includes("data:image/png;base64,AAAA"));
 
+  const quoted = ChatResolver._processMessageImage('cimage "https://cdn.example/b.png"');
+  assert.ok(quoted.includes('data-src="https://cdn.example/b.png"'));
+
   assert.equal(ChatResolver._processMessageImage("hello world"), "hello world");
 });
 
@@ -146,7 +149,7 @@ test("the chat command hook records the media flags for GM users", (t) => {
   const handled = ChatResolver.onChatMessage(null, "cimage https://cdn.example/a.png hello\nworld", chatData);
 
   assert.equal(handled, true);
-  assert.deepEqual(chatData.flags[MODULE_ID], { urls: "https://cdn.example/a.png", subType: 0 });
+  assert.deepEqual(chatData.flags[MODULE_ID], { subType: 0 });
   assert.equal(chatData.style, 4);
   assert.deepEqual(chatData.speaker, { alias: "", scene: "scene-1" });
   assert.equal(chatData.content, "https://cdn.example/a.png hello<br>world");
