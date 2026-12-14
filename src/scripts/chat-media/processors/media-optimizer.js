@@ -1,9 +1,9 @@
 /**
  * Compress the media queued for a chat message before it is uploaded.
  *
- * Images are re-encoded to WebP with the native canvas encoder, videos are
- * transcoded to WebM through WebCodecs, and every failure falls back to the
- * original file so the upload pipeline keeps working.
+ * Images are re-encoded to WebP, videos are transcoded to WebM through WebCodecs,
+ * and every failure falls back to the original file so the upload pipeline keeps
+ * working. Animated images become WebM only when the setting asks for it.
  * @module
  */
 
@@ -19,9 +19,9 @@ export const VIDEO_MAX_DIMENSION = 1920;
 export const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
 
 /** Extensions converted to WebP. */
-const IMAGE_EXTENSIONS = [".avif", ".bmp", ".jpeg", ".jpg", ".png", ".webp"];
-/** Extensions transcoded to WebM. */
-const VIDEO_EXTENSIONS = [".m4v", ".mp4", ".ogv", ".webm"];
+const IMAGE_EXTENSIONS = [".avif", ".bmp", ".ico", ".jfif", ".jpeg", ".jpg", ".png", ".webp"];
+/** Extensions transcoded to WebM: every container mediabunny can demux. */
+const VIDEO_EXTENSIONS = [".3gp", ".m2ts", ".m4v", ".mkv", ".mov", ".mp4", ".mts", ".ogv", ".ts", ".webm"];
 /** Animated extensions that can be either kept or re-encoded as WebM. */
 const ANIMATED_EXTENSIONS = [".apng", ".gif"];
 /** Animated MIME types that can be either kept or re-encoded as WebM. */
@@ -30,10 +30,46 @@ const ANIMATED_TYPES = ["image/apng", "image/gif"];
 const PASSTHROUGH_EXTENSIONS = [".svg", ".tif", ".tiff"];
 /** MIME types that must keep their original bytes for the same reasons. */
 const PASSTHROUGH_TYPES = ["image/svg+xml", "image/tiff"];
+/** MIME types used when an animated file arrives without one. */
+const ANIMATION_MIME_TYPES = { ".apng": "image/apng", ".gif": "image/gif", ".webp": "image/webp" };
 /** WebM codecs tried in order of preference. */
 const VIDEO_CODECS = ["vp9", "vp8"];
 /** Frame duration used when an animated image does not declare one, in seconds. */
 const DEFAULT_ANIMATION_FRAME_DURATION = 0.1;
+/** Vendored mediabunny build published under `scripts/tools/` by the build. */
+const MEDIABUNNY_FILE = "tools/mediabunny/mediabunny.min.js";
+/** Vendored jsquash adapter used when the browser cannot encode WebP itself. */
+const JSQUASH_FILE = "tools/jsquash/converter.mjs";
+
+/** Cached mediabunny module shared by every conversion. */
+let mediabunnyPromise;
+/** Cached jsquash adapter, loaded only when the native WebP encoder is missing. */
+let jsquashPromise;
+
+/**
+ * Resolve a vendored tool that sits next to the published module bundle.
+ * @param {string} file
+ * @returns {string}
+ */
+const resolveToolUrl = (file) => new URL("./scripts/" + file, import.meta.url).href;
+
+/**
+ * Load the vendored mediabunny build.
+ * @returns {Promise<typeof import("mediabunny")>}
+ */
+const loadMediabunny = () => {
+  if (!mediabunnyPromise) mediabunnyPromise = import(resolveToolUrl(MEDIABUNNY_FILE));
+  return mediabunnyPromise;
+};
+
+/**
+ * Load the vendored jsquash WebP encoder.
+ * @returns {Promise<{encodeWebp: (image: {data: Uint8ClampedArray, width: number, height: number}, options?: {quality?: number}) => Promise<Blob>}>}
+ */
+const loadJsquash = () => {
+  if (!jsquashPromise) jsquashPromise = import(resolveToolUrl(JSQUASH_FILE));
+  return jsquashPromise;
+};
 
 /**
  * Read the lowercase extension of a file name, including the leading dot.
@@ -72,6 +108,26 @@ export const selectMediaStrategy = (file, { gifToVideo = false } = {}) => {
   if (IMAGE_EXTENSIONS.includes(extension) || type.startsWith("image/")) return "image";
   if (VIDEO_EXTENSIONS.includes(extension) || type.startsWith("video/")) return "video";
   return "passthrough";
+};
+
+/**
+ * Detect an animated WebP file from the flags of its `VP8X` chunk.
+ *
+ * Animated WebP shares the `.webp` extension with static images, so the header is
+ * the only way to keep the animation instead of flattening it to a single frame.
+ * @param {File} file
+ * @returns {Promise<boolean>}
+ */
+export const isAnimatedWebp = async (file) => {
+  const isWebp = getFileExtension(file?.name) === ".webp" || file?.type === "image/webp";
+  if (!isWebp || typeof file.slice !== "function") return false;
+
+  const header = new Uint8Array(await file.slice(0, 21).arrayBuffer());
+  if (header.length < 21) return false;
+
+  // RIFF header, then the `VP8X` chunk whose first payload byte holds the flags.
+  const chunkId = String.fromCharCode(...header.subarray(12, 16));
+  return chunkId === "VP8X" && (header[20] & 0x02) !== 0;
 };
 
 /**
@@ -130,9 +186,9 @@ const measureImage = (source) => ({
  * Encode a canvas as WebP with the encoder built into the browser.
  * @param {OffscreenCanvas | HTMLCanvasElement} canvas
  * @param {number} quality - Quality from 0 to 100.
- * @returns {Promise<Blob>}
+ * @returns {Promise<Blob | null>} The encoded image, or `null` when the browser cannot encode WebP.
  */
-const encodeCanvasAsWebp = async (canvas, quality) => {
+const encodeCanvasNatively = async (canvas, quality) => {
   const ratio = Math.min(1, Math.max(0, quality / 100));
 
   const blob =
@@ -146,9 +202,35 @@ const encodeCanvasAsWebp = async (canvas, quality) => {
           );
         });
 
-  if (blob.type !== "image/webp") throw new Error("The browser does not support WebP encoding.");
+  return blob.type === "image/webp" ? blob : null;
+};
 
-  return blob;
+/**
+ * Encode a canvas as WebP with the vendored jsquash/libwebp build.
+ * @param {OffscreenCanvas | HTMLCanvasElement} canvas
+ * @param {number} quality - Quality from 0 to 100.
+ * @returns {Promise<Blob>}
+ */
+const encodeCanvasWithJsquash = async (canvas, quality) => {
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("The browser did not provide a 2D canvas context.");
+
+  const { encodeWebp } = await loadJsquash();
+  return encodeWebp(context.getImageData(0, 0, canvas.width, canvas.height), { quality });
+};
+
+/**
+ * Encode a canvas as WebP, preferring the encoder built into the browser.
+ * @param {OffscreenCanvas | HTMLCanvasElement} canvas
+ * @param {number} quality - Quality from 0 to 100.
+ * @returns {Promise<Blob>}
+ */
+const encodeCanvasAsWebp = async (canvas, quality) => {
+  const native = await encodeCanvasNatively(canvas, quality);
+  if (native) return native;
+
+  logger.debug("The browser cannot encode WebP, using the vendored jsquash encoder.");
+  return encodeCanvasWithJsquash(canvas, quality);
 };
 
 /**
@@ -191,7 +273,7 @@ export const optimizeImageToWebP = async (
  * @returns {Promise<string | null>}
  */
 const selectVideoCodec = async ({ width, height }) => {
-  const { canEncodeVideo } = await import("mediabunny");
+  const { canEncodeVideo } = await loadMediabunny();
 
   for (const codec of VIDEO_CODECS) {
     if (await canEncodeVideo(codec, { width, height })) return codec;
@@ -221,7 +303,7 @@ export const optimizeVideoToWebM = async (file, { maxDimension = VIDEO_MAX_DIMEN
   }
 
   const { ALL_FORMATS, BlobSource, BufferTarget, Conversion, Input, Output, QUALITY_MEDIUM, WebMOutputFormat } =
-    await import("mediabunny");
+    await loadMediabunny();
 
   const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
   const track = await input.getPrimaryVideoTrack();
@@ -292,9 +374,12 @@ export const optimizeAnimatedImageToWebM = async (file, { maxDimension = VIDEO_M
     return file;
   }
 
-  const { BufferTarget, CanvasSource, Output, QUALITY_MEDIUM, WebMOutputFormat } = await import("mediabunny");
+  const { BufferTarget, CanvasSource, Output, QUALITY_MEDIUM, WebMOutputFormat } = await loadMediabunny();
 
-  const decoder = new ImageDecoderImpl({ data: await file.arrayBuffer(), type: file.type || "image/gif" });
+  const decoder = new ImageDecoderImpl({
+    data: await file.arrayBuffer(),
+    type: file.type || ANIMATION_MIME_TYPES[getFileExtension(file.name)] || "image/gif",
+  });
 
   try {
     await decoder.tracks.ready;
@@ -366,12 +451,18 @@ export const optimizeAnimatedImageToWebM = async (file, { maxDimension = VIDEO_M
  */
 export const optimizeMediaFile = async (file, options = {}) => {
   const strategy = selectMediaStrategy(file, { gifToVideo: options.gifToVideo });
-  if (strategy === "passthrough") return file;
+
+  // An animated WebP is an image by extension but an animation by content.
+  const animatedWebp = strategy === "image" && (await isAnimatedWebp(file));
+  if (animatedWebp && !options.gifToVideo) return file;
+
+  const effectiveStrategy = animatedWebp ? "animation" : strategy;
+  if (effectiveStrategy === "passthrough") return file;
 
   try {
     let optimized;
-    if (strategy === "image") optimized = await optimizeImageToWebP(file, options.image);
-    else if (strategy === "video") optimized = await optimizeVideoToWebM(file, options.video);
+    if (effectiveStrategy === "image") optimized = await optimizeImageToWebP(file, options.image);
+    else if (effectiveStrategy === "video") optimized = await optimizeVideoToWebM(file, options.video);
     else optimized = await optimizeAnimatedImageToWebM(file, options.animation);
 
     if (!optimized || optimized.size >= file.size) {

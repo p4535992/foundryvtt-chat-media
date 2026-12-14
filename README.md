@@ -40,6 +40,8 @@ cvideo <URL TO VIDEO>
 
 The chat sidebar gains an upload button, a drag and drop area, and paste handling for image files. Every queued file is compressed in the browser before the upload: images are re-encoded to WebP with the alpha channel preserved, and videos are transcoded to WebM through WebCodecs. Animated GIF/APNG files are uploaded unchanged unless the _Convert animated GIFs to WebM_ setting is enabled, which re-encodes them as loopable videos and flattens their transparency; SVG vector graphics and formats the browser cannot decode are always uploaded unchanged. A file is always kept when compression fails or produces a bigger result.
 
+Any image the browser can decode becomes WebP: PNG, JPEG, WebP, AVIF, BMP and ICO, plus HEIC where the platform decodes it. Any video container mediabunny can demux becomes WebM: MP4, M4V, MOV, WebM, MKV, OGG, MPEG-TS and 3GP. The WebP encoder falls back to a vendored libwebp build on browsers without native WebP encoding, so Firefox and Safari compress images too; video transcoding still requires WebCodecs, so browsers without it upload the original video. SVG and TIFF stay untouched, because rasterizing a vector graphic would be a downgrade and Chromium has no TIFF decoder.
+
 ![usage](./wiki/example.gif)
 
 ### Media popout
@@ -99,14 +101,14 @@ src/
       hooks.js                Chat media hook registration
       chat-log.js             Chat log integration
       ui.js                   Chat sidebar UI integration
+      media-helper.js         Shared media helpers
       components/             chat-message, chat-resolver, chat-sidebar, loader, upload-area, upload-button
       processors/
         file-processor.js     Paste, drop, upload, and queue pipeline
         media-optimizer.js    WebP and WebM compression with safe fallbacks
       share-media/
         media-popout.js       Media popout dialog
-      lib/
-        media-helper.js       Shared media helpers
+      tools/                  Vendored browser tools, refreshed by npm run tools:update
       utils/                  utils and jquery-wrappers
     lib/
       libwrapper-shim.js      Attributed optional fallback
@@ -137,6 +139,7 @@ Generate declarations from the annotated JavaScript sources with `npm run types`
 | `npm run stage`                                                   | Create a staging build.                                              |
 | `npm run build`                                                   | Create the production distribution.                                  |
 | `npm run clean`                                                   | Clean managed build output while protecting live compendium data.    |
+| `npm run tools:update`                                            | Refresh the vendored browser tools from `node_modules`.              |
 | `npm run link`                                                    | Link the built module into the configured Foundry Data directory.    |
 | `npm run foundry -- --version 14`                                 | Launch a configured Foundry installation.                            |
 | `npm run rename-module -- --help`                                 | Show the identity-change options.                                    |

@@ -4,7 +4,7 @@
  */
 
 import { MODULE_PATH } from "../../constants.js";
-import { getVideoType, isVideo } from "../lib/media-helper.js";
+import { getVideoType, isVideo } from "../media-helper.js";
 import { getMediaSetting } from "../settings.js";
 
 /**

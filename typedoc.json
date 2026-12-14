@@ -11,5 +11,6 @@
   "validation": {
     "notDocumented": true
   },
-  "requiredToBeDocumented": ["Class", "Function", "Method", "Accessor"]
+  "requiredToBeDocumented": ["Class", "Function", "Method", "Accessor"],
+  "exclude": ["src/scripts/chat-media/tools/**"]
 }

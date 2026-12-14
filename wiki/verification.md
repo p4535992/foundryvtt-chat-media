@@ -48,18 +48,21 @@ The chat media upload pipeline compresses every queued file before `FilePicker.u
 
 ### Local browser lab (Chromium 143, headless, 2026-12-14)
 
-The optimizer was executed outside Foundry in a Chromium page that imports the module sources directly and generates its own fixtures. The harness lives in the git-ignored `.test-tmp/` folder (`node .test-tmp/serve.mjs`, then open `http://127.0.0.1:4173/.test-tmp/lab.html`), so it is a local tool and not part of the shipped module. Reported support: `OffscreenCanvas`, `VideoEncoder`, `ImageDecoder`, `createImageBitmap`, and the `vp9`, `vp8` and `avc` encoders.
+The optimizer was executed outside Foundry in a Chromium page that imports the module sources directly and generates its own fixtures. The harness lives in the git-ignored `.test-tmp/` folder (`node .test-tmp/serve.mjs`, then open `http://127.0.0.1:4173/.test-tmp/lab.html`), so it is a local tool and not part of the shipped module. It loads `mediabunny` from the vendored `src/scripts/chat-media/tools/mediabunny/mediabunny.min.js` file and the WebP fallback from `src/scripts/chat-media/tools/jsquash/converter.mjs`, the same files the build publishes to `scripts/tools/`, so the run also proves that both lazy `import()` calls resolve and load once. Reported support: `OffscreenCanvas`, `VideoEncoder`, `ImageDecoder`, `createImageBitmap`, and the `vp9`, `vp8` and `avc` encoders.
 
 | Fixture                                     | Strategy      | Input    | Output       | Ratio | Notes                                                  |
 | ------------------------------------------- | ------------- | -------- | ------------ | ----- | ------------------------------------------------------ |
 | PNG with alpha, 900×650                     | `image`       | 26.9 kB  | 9.3 kB WebP  | 0.35  | Corner alpha `0`, centre `255`: transparency preserved |
+| Same PNG, native WebP encoder disabled      | `image`       | 26.9 kB  | 7.7 kB WebP  | 0.29  | jsquash/libwebp fallback, corner alpha `0`             |
 | JPEG, 900×650                               | `image`       | 123.8 kB | 37.9 kB WebP | 0.31  |                                                        |
 | WebP, 900×650                               | `image`       | 66.0 kB  | 37.5 kB WebP | 0.57  | Re-encoded, still smaller                              |
 | SVG, 200×100                                | `passthrough` | 115 B    | 115 B        | 1.00  | Byte-identical                                         |
 | Animated GIF, 1280×720, 23.2 s, setting off | `passthrough` | 13.9 MB  | 13.9 MB      | 1.00  | Byte-identical                                         |
-| Same GIF, setting on                        | `animation`   | 13.9 MB  | 5.6 MB WebM  | 0.40  | Playable, 1280×720, 23.167 s, 4.1 s to encode          |
+| Same GIF, setting on                        | `animation`   | 13.9 MB  | 5.6 MB WebM  | 0.40  | Playable, 1280×720, 23.167 s, 4.7 s to encode          |
 | WebM VP9, 1280×720, 2 s                     | `video`       | 1.18 MB  | 752 kB WebM  | 0.64  | Playable, 1280×720, 2.0 s                              |
 | MP4 AVC, 1280×720, 2 s                      | `video`       | 2.06 MB  | 754 kB WebM  | 0.37  | Playable, 1280×720, 2.0 s                              |
+| MOV AVC, 1280×720, 2 s                      | `video`       | 2.06 MB  | 754 kB WebM  | 0.37  | Playable, 1280×720, 2.0 s                              |
+| MKV VP9, 1280×720, 2 s                      | `video`       | 1.18 MB  | 754 kB WebM  | 0.64  | Playable, 1280×720, 2.0 s                              |
 | WAV audio, 1 s                              | `passthrough` | 88.2 kB  | 88.2 kB      | 1.00  | Audio is never queued for compression                  |
 
 Not covered by the lab: AVIF encoding (that Chromium build falls back to PNG in `canvas.toBlob`, so no AVIF fixture could be generated), BMP/TIFF sources, and any file above the 100 MB video cap. Those paths keep the original file by design.
@@ -69,10 +72,13 @@ Not covered by the lab: AVIF encoding (that Chromium build falls back to PNG in 
 The lab proves the encoders and the fallback contract, but not the Foundry upload path. Complete these checks in a licensed world before recording a result:
 
 - Queue a PNG with transparency, a JPEG, and a WebP screenshot; confirm each stored file is `.webp`, smaller than the source, and still transparent where expected.
-- Queue an MP4 and a WebM clip; confirm each stored file is `.webm`, plays in the chat message, and keeps its audio when the source had audio.
+- Queue an MP4, a MOV, an MKV and a WebM clip; confirm each stored file is `.webm`, plays in the chat message, and keeps its audio when the source had audio.
 - Enable _Convert animated GIFs to WebM_, queue an animated GIF, and confirm the stored `.webm` loops in chat with the video settings applied; disable it and confirm the GIF is stored unchanged.
-- Queue an SVG; confirm it is stored with its original extension and unchanged bytes.
+- Queue an animated WebP with the setting disabled; confirm it is stored unchanged with every frame, and that enabling the setting converts it to a looping `.webm`.
+- Queue an SVG and a TIFF; confirm both are stored with their original extension and unchanged bytes.
 - Queue a video with WebCodecs unavailable; confirm the upload still succeeds with the original file and a console warning.
+- Watch the browser network panel while the module loads and while a video is queued; confirm `modules/chat-media/scripts/tools/mediabunny/mediabunny.min.js` is requested only for the conversion, not at startup, and returns `200` with a JavaScript content type.
+- Open the same world in Firefox or Safari, queue a PNG with transparency and confirm the stored file is a smaller `.webp`; the client must request `modules/chat-media/scripts/tools/jsquash/converter.mjs` and `codec/enc/webp_enc.wasm` only for that conversion.
 
 Record the Foundry build, the browser client, and the observed sizes when the checks are completed.
 

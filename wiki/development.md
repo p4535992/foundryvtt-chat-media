@@ -4,24 +4,44 @@ Vite builds the JavaScript runtime into the ES module that Foundry loads. Node.j
 
 ## Project layout
 
-| Source                   | Purpose                                                  | Built location                                    |
-| ------------------------ | -------------------------------------------------------- | ------------------------------------------------- |
-| `src/module.json`        | Module identity, compatibility, and resource paths       | `dist/<module-id>/module.json`                    |
-| `src/module.js`          | Runtime entry point                                      | `dist/<module-id>/module.js`                      |
-| `src/scripts/`           | Hooks, settings, API, UI, and integrations               | Bundled into the entry or generated chunks        |
-| `src/styles/module.scss` | Module styles                                            | `dist/<module-id>/styles/module.css`              |
-| `src/lang/`              | Translation JSON                                         | `dist/<module-id>/lang/`                          |
-| `src/templates/`         | Handlebars templates                                     | `dist/<module-id>/templates/`                     |
-| `src/assets/`            | Images and other static assets                           | `dist/<module-id>/assets/`                        |
-| `packs-src/<pack-name>/` | Optional compendium source JSON                          | Compiled separately into the manifest's pack path |
-| `build/`                 | Development commands, Vite builds, and release packaging | Excluded from the module                          |
-| `wiki/`                  | Development and runtime documentation                    | `dist/<module-id>/wiki/`                          |
+| Source                          | Purpose                                                  | Built location                                    |
+| ------------------------------- | -------------------------------------------------------- | ------------------------------------------------- |
+| `src/module.json`               | Module identity, compatibility, and resource paths       | `dist/<module-id>/module.json`                    |
+| `src/module.js`                 | Runtime entry point                                      | `dist/<module-id>/module.js`                      |
+| `src/scripts/`                  | Hooks, settings, API, UI, and integrations               | Bundled into the entry or generated chunks        |
+| `src/scripts/chat-media/tools/` | Vendored browser tools (mediabunny, jsquash)             | `dist/<module-id>/scripts/tools/`                 |
+| `src/styles/module.scss`        | Module styles                                            | `dist/<module-id>/styles/module.css`              |
+| `src/lang/`                     | Translation JSON                                         | `dist/<module-id>/lang/`                          |
+| `src/templates/`                | Handlebars templates                                     | `dist/<module-id>/templates/`                     |
+| `src/assets/`                   | Images and other static assets                           | `dist/<module-id>/assets/`                        |
+| `packs-src/<pack-name>/`        | Optional compendium source JSON                          | Compiled separately into the manifest's pack path |
+| `build/`                        | Development commands, Vite builds, and release packaging | Excluded from the module                          |
+| `wiki/`                         | Development and runtime documentation                    | `dist/<module-id>/wiki/`                          |
 
 The build copies static resources explicitly. It transforms the `__MODULE_ID__` language root structurally and shares that transformation with watch mode and the hot proxy; it does not perform text replacement inside translation values. Vite injects the validated module id as Sass `$module-id`. It does not expose the whole `src` directory as a public directory, and it does not copy JavaScript sources or pack source JSON into the distribution. README, CHANGELOG, and license notices are included.
 
 Assets imported through JavaScript or styles are emitted under `scripts/generated-assets/`. This separate namespace keeps Vite-generated files safe when the static `assets/` directory is synchronized.
 
 Keep runtime imports relative and use the `.js` extension. Read runtime identity from the literal exports in `src/scripts/constants.js`. Keep `MODULE_ID`, `MODULE_TITLE`, and `MODULE_VERSION` consistent with `src/module.json` and `package.json`. `build/identity.js` validates that three-file contract before generating resources.
+
+## Vendored browser tools
+
+`src/scripts/chat-media/tools/` holds one folder per browser tool, copied verbatim from `node_modules` instead of bundled into the entry. The build publishes the folder to `dist/<module-id>/scripts/tools/`, next to `module.js`, and the hot proxy serves the same path from the source folder. The runtime loads the files lazily with `new URL("./scripts/tools/<tool>/<file>", import.meta.url)`, so they never inflate `module.js` and are downloaded only when a conversion needs them.
+
+| File                              | Source                                           | Purpose                                                     |
+| --------------------------------- | ------------------------------------------------ | ----------------------------------------------------------- |
+| `mediabunny/mediabunny.min.js`    | `mediabunny` → `dist/bundles/mediabunny.min.mjs` | WebM container and codec work for video and animated images |
+| `mediabunny/mediabunny.LICENSE`   | `mediabunny` → `LICENSE`                         | Upstream MPL-2.0 notice                                     |
+| `jsquash/converter.mjs`           | Authored in this repository                      | Adapter over the vendored libwebp build                     |
+| `jsquash/meta.js`                 | `@jsquash/webp` → `meta.js`                      | Default encoder options required by the binding             |
+| `jsquash/codec/enc/webp_enc.js`   | `@jsquash/webp` → `codec/enc/webp_enc.js`        | Emscripten glue for the WebP encoder                        |
+| `jsquash/codec/enc/webp_enc.wasm` | `@jsquash/webp` → `codec/enc/webp_enc.wasm`      | libwebp encoder binary                                      |
+| `jsquash/jsquash.LICENSE`         | `@jsquash/webp` → `LICENSE`                      | Upstream Apache-2.0 notice                                  |
+| `jsquash/webp.LICENSE`            | `@jsquash/webp` → `codec/LICENSE.codec.md`       | libwebp BSD-3 notice                                        |
+
+`jsquash/converter.mjs` is the only authored file in the folder. The package entry point `@jsquash/webp/encode.js` imports the bare specifier `wasm-feature-detect`, which Foundry cannot resolve, so the adapter imports the vendored glue directly, merges the vendored `meta.js` defaults (the WebAssembly binding rejects partial option objects) and passes the binary it fetches from `./codec/enc/webp_enc.wasm`. It is used only when the browser cannot encode WebP natively, which keeps Chromium and the Electron client on the faster canvas encoder.
+
+`npm run tools:update` refreshes every listed file from the version pinned in `package.json` and fails when `node_modules` disagrees with that pin. `npm run check` runs the same comparison read-only, so a stale copy fails the build. Never edit the vendored files by hand: change the dependency version, reinstall, and rerun the script.
 
 ## Local setup
 

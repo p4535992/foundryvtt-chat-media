@@ -15,6 +15,15 @@ import { cleanModuleDirectory, prepareModuleDirectory } from "./clean.js";
 
 /** Asset directories synchronized alongside the runtime bundle. */
 export const STATIC_DIRECTORIES = ["lang", "templates", "assets"];
+/**
+ * Vendored browser tools: the folder inside `src` and the folder published
+ * next to the runtime bundle, so `new URL("./scripts/tools/...", import.meta.url)`
+ * resolves inside Foundry.
+ */
+export const VENDOR_LIBRARIES = Object.freeze({
+  source: path.join("scripts", "chat-media", "tools"),
+  target: "scripts/tools",
+});
 const BUILD_MODES = new Set(["development", "stage", "production"]);
 
 /**
@@ -89,7 +98,11 @@ export async function readStaticResource(file, { sourceRoot = path.join(PROJECT_
 export function isStaticResource(file, sourceRoot = path.join(PROJECT_ROOT, "src")) {
   const relative = path.relative(sourceRoot, file);
   if (!relative || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) return false;
-  return relative === "module.json" || STATIC_DIRECTORIES.includes(relative.split(path.sep)[0]);
+  return (
+    relative === "module.json" ||
+    STATIC_DIRECTORIES.includes(relative.split(path.sep)[0]) ||
+    relative.startsWith(`${VENDOR_LIBRARIES.source}${path.sep}`)
+  );
 }
 
 /**
@@ -114,6 +127,7 @@ export async function syncStaticResources({
       readStaticResource(file, { sourceRoot, moduleId: manifest.id }),
     );
   }
+  await copyTree(path.join(sourceRoot, VENDOR_LIBRARIES.source), path.join(targetRoot, VENDOR_LIBRARIES.target));
 }
 
 /**
@@ -159,6 +173,9 @@ const CONTENT_TYPES = {
   ".json": "application/json",
   ".hbs": "text/plain; charset=utf-8",
   ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".md": "text/markdown; charset=utf-8",
   ".svg": "image/svg+xml",
   ".png": "image/png",
   ".jpg": "image/jpeg",
@@ -258,7 +275,10 @@ export function createResourcesPlugin({
             response.end("/* Development styles are injected by Vite. */\n");
             return;
           }
-          const file = path.resolve(sourceRoot, relative);
+          const vendorPrefix = `${VENDOR_LIBRARIES.target}/`;
+          const file = relative.startsWith(vendorPrefix)
+            ? path.join(sourceRoot, VENDOR_LIBRARIES.source, relative.slice(vendorPrefix.length))
+            : path.resolve(sourceRoot, relative);
           if (!isStaticResource(file, sourceRoot)) return next();
           const fileStat = await lstat(file);
           if (!fileStat?.isFile() || fileStat.isSymbolicLink()) return next();

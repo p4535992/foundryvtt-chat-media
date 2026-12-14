@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { ChatResolver } from "../src/scripts/chat-media/components/chat-resolver.js";
 import { initChatMessage } from "../src/scripts/chat-media/components/chat-message.js";
-import { getVideoType, isVideo } from "../src/scripts/chat-media/lib/media-helper.js";
+import { getVideoType, isVideo } from "../src/scripts/chat-media/media-helper.js";
 import {
   getImageQueue,
   processDropAndPasteImages,
@@ -17,6 +17,7 @@ import {
 import MediaPopout from "../src/scripts/chat-media/share-media/media-popout.js";
 import {
   getFileExtension,
+  isAnimatedWebp,
   optimizeAnimatedImageToWebM,
   optimizeMediaFile,
   optimizeVideoToWebM,
@@ -327,11 +328,11 @@ test("file extensions are read and replaced case-insensitively", () => {
 });
 
 test("queued media is routed to the WebP, WebM or passthrough strategy", () => {
-  for (const name of ["a.png", "a.jpg", "a.jpeg", "a.bmp", "a.avif", "a.webp"]) {
+  for (const name of ["a.png", "a.jpg", "a.jpeg", "a.bmp", "a.avif", "a.webp", "a.ico", "a.jfif"]) {
     assert.equal(selectMediaStrategy({ name, type: "" }), "image", name);
   }
 
-  for (const name of ["a.mp4", "a.m4v", "a.webm", "a.ogv"]) {
+  for (const name of ["a.mp4", "a.m4v", "a.webm", "a.ogv", "a.mov", "a.mkv", "a.ts", "a.mts", "a.m2ts", "a.3gp"]) {
     assert.equal(selectMediaStrategy({ name, type: "" }), "video", name);
   }
 
@@ -355,10 +356,53 @@ test("queued media is routed to the WebP, WebM or passthrough strategy", () => {
 test("pasted blobs without an extension fall back to their MIME type", () => {
   assert.equal(selectMediaStrategy({ name: "blob", type: "image/png" }), "image");
   assert.equal(selectMediaStrategy({ name: "blob", type: "video/mp4" }), "video");
+  assert.equal(selectMediaStrategy({ name: "blob", type: "video/quicktime" }), "video");
+  assert.equal(selectMediaStrategy({ name: "blob", type: "video/x-matroska" }), "video");
   assert.equal(selectMediaStrategy({ name: "blob", type: "image/gif" }), "passthrough");
   assert.equal(selectMediaStrategy({ name: "blob", type: "image/gif" }, { gifToVideo: true }), "animation");
   assert.equal(selectMediaStrategy({ name: "blob", type: "image/apng" }, { gifToVideo: true }), "animation");
   assert.equal(selectMediaStrategy({ name: "blob", type: "image/svg+xml" }), "passthrough");
+});
+
+/**
+ * Build a WebP header whose `VP8X` chunk carries the requested animation flag.
+ * @param {{animated?: boolean, chunkId?: string}} [options]
+ * @returns {Uint8Array}
+ */
+const webpHeader = ({ animated = false, chunkId = "VP8X" } = {}) => {
+  const bytes = new Uint8Array(21);
+  bytes.set(new TextEncoder().encode("RIFF"), 0);
+  bytes.set(new TextEncoder().encode("WEBP"), 8);
+  bytes.set(new TextEncoder().encode(chunkId), 12);
+  bytes[20] = animated ? 0x02 : 0x00;
+  return bytes;
+};
+
+test("animated WebP files are detected from the VP8X animation flag", async () => {
+  assert.equal(await isAnimatedWebp(new File([webpHeader({ animated: true })], "loop.webp")), true);
+  assert.equal(await isAnimatedWebp(new File([webpHeader()], "still.webp")), false);
+  // A simple lossy WebP starts with a `VP8 ` chunk and has no flags at all.
+  assert.equal(await isAnimatedWebp(new File([webpHeader({ chunkId: "VP8 " })], "lossy.webp")), false);
+  assert.equal(await isAnimatedWebp(new File([new Uint8Array(8)], "short.webp")), false);
+  assert.equal(await isAnimatedWebp(new File([webpHeader({ animated: true })], "map.png")), false);
+  assert.equal(await isAnimatedWebp({ name: "loop.webp", type: "image/webp" }), false);
+  assert.equal(await isAnimatedWebp(undefined), false);
+});
+
+test("animated WebP keeps its frames unless the animation setting is enabled", async (t) => {
+  const warnings = [];
+  const originalWarn = console.warn;
+  console.warn = (...values) => warnings.push(values.join(" "));
+  t.after(() => {
+    console.warn = originalWarn;
+  });
+
+  const animated = new File([webpHeader({ animated: true })], "loop.webp", { type: "image/webp" });
+  assert.equal(await optimizeMediaFile(animated), animated);
+
+  // With the setting on it takes the animation path, which degrades to the original in Node.
+  assert.equal(await optimizeMediaFile(animated, { gifToVideo: true }), animated);
+  assert.ok(warnings.some((warning) => warning.includes("loop.webp")));
 });
 
 test("compression failures keep the original file and never reject", async (t) => {

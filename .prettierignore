@@ -17,6 +17,11 @@ foundryconfig.json
 # Preserve the attributed third-party shim's layout during upstream comparison.
 src/scripts/lib/libwrapper-shim.js
 
+# Vendored browser tools are copied verbatim from node_modules.
+src/scripts/chat-media/tools/mediabunny/
+src/scripts/chat-media/tools/jsquash/codec/
+src/scripts/chat-media/tools/jsquash/meta.js
+
 # Keep the shared issue templates in their source format.
 .github/ISSUE_TEMPLATE/bug_report.md
 .github/ISSUE_TEMPLATE/feature_request.md
