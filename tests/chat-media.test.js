@@ -13,6 +13,8 @@ import {
   getImageQueue,
   isWithinUploadLimit,
   limitPayloadMedia,
+  normalizeMediaSource,
+  payloadCarriesMedia,
   processDropAndPasteImages,
   processFiles,
   removeAllFromQueue,
@@ -247,13 +249,19 @@ test("the popout class stays importable without a Foundry runtime and detects vi
 
 test("chat message clicks are ignored when Foundry provides no image popout", () => {
   const listeners = [];
-  const image = { addEventListener: (type, listener) => listeners.push({ listener, type }) };
+  const image = {
+    dataset: { src: "https://cdn.example/a.png" },
+    src: "https://cdn.example/a.png",
+    addEventListener: (type, listener) => listeners.push({ listener, type }),
+  };
   const html = { querySelectorAll: (selector) => (selector === ".chat-media-image img" ? [image] : []) };
 
   initChatMessage(html);
 
-  assert.equal(listeners.length, 1);
-  assert.equal(listeners[0].type, "click");
+  assert.deepEqual(
+    listeners.map((entry) => entry.type),
+    ["click", "error"],
+  );
   listeners[0].listener({ currentTarget: { dataset: { src: "https://cdn.example/a.png" } } });
 });
 
@@ -432,6 +440,67 @@ test("a paste or drop queues a single media at a time", () => {
     "https://cdn.example/a.png",
   ]);
   assert.deepEqual(limitPayloadMedia([]), []);
+});
+
+test("a paste or drop payload is claimed only when it carries media", () => {
+  const image = { name: "shot.png", type: "image/png" };
+
+  assert.equal(payloadCarriesMedia(null), false);
+  assert.equal(payloadCarriesMedia({ getData: () => "", items: [] }), false);
+  assert.equal(payloadCarriesMedia({ files: [image], items: [] }), true);
+  assert.equal(
+    payloadCarriesMedia({ files: [], items: [{ kind: "file", type: "image/png", getAsFile: () => image }] }),
+    true,
+  );
+  assert.equal(
+    payloadCarriesMedia({ files: [], items: [{ kind: "string", type: "text/plain", getAsFile: () => null }] }),
+    false,
+  );
+  assert.equal(payloadCarriesMedia({ files: [{ name: "notes.txt", type: "text/plain" }], items: [] }), false);
+});
+
+test("an image-only rich paste is claimed while a paste with text stays with the editor", (t) => {
+  const originalParser = globalThis.DOMParser;
+  // The module caches its parser, so this stub also serves the payload tests that follow.
+  globalThis.DOMParser = class {
+    parseFromString(html) {
+      const images = [...html.matchAll(/<img[^>]*src="([^"]+)"/giu)].map((match) => ({ src: match[1] }));
+      return {
+        body: {
+          querySelector: (selector) => (selector === "img" && images.length ? {} : null),
+          textContent: html.replace(/<[^>]*>/gu, ""),
+        },
+        querySelectorAll: () => images,
+      };
+    }
+  };
+  t.after(() => {
+    globalThis.DOMParser = originalParser;
+  });
+
+  assert.equal(payloadCarriesMedia({ getData: () => '<img src="https://cdn.example/a.png">' }), true);
+  assert.equal(payloadCarriesMedia({ getData: () => "<p>Look at this</p>" }), false);
+  assert.equal(payloadCarriesMedia({ getData: () => '<p>Look</p><img src="https://cdn.example/a.png">' }), false);
+});
+
+test("a same-origin absolute media source becomes a portable path", (t) => {
+  const originalLocation = globalThis.location;
+  globalThis.location = { origin: "http://localhost:30000" };
+  t.after(() => {
+    if (originalLocation === undefined) delete globalThis.location;
+    else globalThis.location = originalLocation;
+  });
+
+  assert.equal(
+    normalizeMediaSource("http://localhost:30000/worlds/w/chat-media/a.webp"),
+    "/worlds/w/chat-media/a.webp",
+  );
+  assert.equal(normalizeMediaSource("http://localhost:30000/worlds/w/a.png?v=2"), "/worlds/w/a.png?v=2");
+  assert.equal(normalizeMediaSource("https://cdn.example/a.png"), "https://cdn.example/a.png");
+  assert.equal(normalizeMediaSource("worlds/w/a.webp"), "worlds/w/a.webp");
+  assert.equal(normalizeMediaSource("data:image/png;base64,AAAA"), "data:image/png;base64,AAAA");
+  assert.equal(normalizeMediaSource("blob:http://localhost:30000/uuid"), "blob:http://localhost:30000/uuid");
+  assert.equal(normalizeMediaSource(""), "");
 });
 
 test("the upload limit accepts smaller media and disables itself at zero", () => {

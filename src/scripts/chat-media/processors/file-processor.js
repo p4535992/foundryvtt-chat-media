@@ -295,6 +295,139 @@ const fetchMediaFile = async (source, id) => {
   }
 };
 
+/**
+ * Read image URLs from the HTML flavor of a paste or drop payload.
+ * @param {DataTransfer} payload
+ * @returns {string[] | null}
+ */
+const extractUrlFromEventData = (payload) => {
+  try {
+    const html = payload.getData("text/html");
+    if (!html) return null;
+
+    const images = getDomParser().parseFromString(html, "text/html").querySelectorAll("img");
+    if (!images || !images.length) return null;
+
+    const imageUrls = [...images].map((img) => img.src);
+    const imagesContainRestrictedDomains = imageUrls.some((iu) => RESTRICTED_DOMAINS.some((rd) => iu.includes(rd)));
+    return imagesContainRestrictedDomains ? null : imageUrls;
+  } catch (error) {
+    logger.debug("Could not read image URLs from the payload.", error);
+    return null;
+  }
+};
+
+/**
+ * Read the supported files from a paste or drop payload.
+ * @param {DataTransfer} payload
+ * @returns {File[]}
+ */
+const extractFilesFromEventData = (payload) => {
+  logger.debug("Extracting files from the paste or drop payload.", payload);
+
+  if (payload.files?.length) return Array.from(payload.files).filter(isAllowedFile);
+
+  if (!payload.items) {
+    logger.debug("The payload has no items.");
+    return [];
+  }
+
+  const items = payload.items;
+  logger.debug("Payload items received.", items, items.length);
+  const files = [];
+
+  try {
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      logger.debug("Inspecting a payload item.", item, item.kind, item.type);
+
+      if (item.kind !== "file") {
+        logger.debug("Skipping a payload item that is not a file.");
+        continue;
+      }
+
+      const file = item.getAsFile();
+      logger.debug("File read from the payload item.", file);
+
+      if (!file) {
+        logger.debug("The payload item did not expose a file.");
+        continue;
+      }
+
+      if (!isAllowedFile(file)) {
+        logger.debug("Skipping an unsupported file type.");
+        continue;
+      }
+
+      files.push(file);
+    }
+  } catch (error) {
+    logger.error("Could not read the files from the paste or drop payload.", error);
+  }
+
+  logger.debug("Files collected from the payload.", files);
+  return files;
+};
+
+/**
+ * Check whether the HTML flavor of a payload carries images and no visible text.
+ * A payload that also carries text belongs to the editor, which renders it natively.
+ * @param {DataTransfer} payload
+ * @returns {boolean}
+ */
+const isImageOnlyHtml = (payload) => {
+  try {
+    const html = payload.getData("text/html");
+    if (!html) return false;
+
+    const body = getDomParser().parseFromString(html, "text/html").body;
+    if (!body?.querySelector("img")) return false;
+
+    return body.textContent.replace(/[\s\u00a0]+/gu, "") === "";
+  } catch (error) {
+    logger.debug("Could not inspect the HTML flavor of the payload.", error);
+    return false;
+  }
+};
+
+/**
+ * Check whether a paste or drop payload carries media this module handles.
+ * Foundry 14 uploads pasted and dropped images on its own, so the caller must
+ * claim the event before the chat editor sees it.
+ * @param {DataTransfer | DataTransferItemList} [eventData]
+ * @returns {boolean}
+ */
+export const payloadCarriesMedia = (eventData) => {
+  if (!eventData) return false;
+
+  return extractFilesFromEventData(eventData).length > 0 || isImageOnlyHtml(eventData);
+};
+
+/** Matches a source that already carries a scheme. */
+const ABSOLUTE_SOURCE = /^[a-z][a-z0-9+.-]*:/iu;
+
+/**
+ * Rewrite an absolute source that points to this Foundry instance as a root-relative path.
+ * Every client resolves the path against its own host, while the absolute URL only
+ * resolves for the client that produced it.
+ * @param {string} source
+ * @returns {string}
+ */
+export const normalizeMediaSource = (source) => {
+  if (typeof source !== "string" || !ABSOLUTE_SOURCE.test(source)) return source;
+
+  try {
+    const url = new URL(source);
+    const origin = globalThis.location?.origin;
+    if (!origin || url.origin !== origin) return source;
+    if (url.protocol !== "http:" && url.protocol !== "https:") return source;
+
+    return `${url.pathname}${url.search}`;
+  } catch {
+    return source;
+  }
+};
+
 const addImageToQueue = async (saveValue, sidebar) => {
   const uploadingStates = getUploadingStates(sidebar);
 
@@ -317,6 +450,9 @@ const addImageToQueue = async (saveValue, sidebar) => {
       if (!uploadedSrc) return;
       saveValue.imageSrc = uploadedSrc;
     }
+
+    // A same-origin absolute URL only resolves on the client that pasted it.
+    saveValue.imageSrc = normalizeMediaSource(saveValue.imageSrc);
 
     const imagePreview = createMediaPreview(saveValue);
     if (!imagePreview) return;
@@ -380,83 +516,9 @@ export const processDropAndPasteImages = async (eventData, sidebar) => {
     return;
   }
 
-  /**
-   * Read image URLs from the HTML flavor of the payload.
-   * @param {DataTransfer} payload
-   * @returns {string[] | null}
-   */
-  const extractUrlFromEventData = (payload) => {
-    try {
-      const html = payload.getData("text/html");
-      if (!html) return null;
-
-      const images = getDomParser().parseFromString(html, "text/html").querySelectorAll("img");
-      if (!images || !images.length) return null;
-
-      const imageUrls = [...images].map((img) => img.src);
-      const imagesContainRestrictedDomains = imageUrls.some((iu) => RESTRICTED_DOMAINS.some((rd) => iu.includes(rd)));
-      return imagesContainRestrictedDomains ? null : imageUrls;
-    } catch (error) {
-      logger.debug("Could not read image URLs from the payload.", error);
-      return null;
-    }
-  };
-
-  /**
-   * Read the supported files from the payload.
-   * @param {DataTransfer} payload
-   * @returns {File[]}
-   */
-  const extractFilesFromEventData = (payload) => {
-    logger.debug("Extracting files from the paste or drop payload.", payload);
-
-    if (payload.files?.length) return Array.from(payload.files).filter(isAllowedFile);
-
-    if (!payload.items) {
-      logger.debug("The payload has no items.");
-      return [];
-    }
-
-    const items = payload.items;
-    logger.debug("Payload items received.", items, items.length);
-    const files = [];
-
-    try {
-      for (let i = 0; i < items.length; i++) {
-        const item = items[i];
-        logger.debug("Inspecting a payload item.", item, item.kind, item.type);
-
-        if (item.kind !== "file") {
-          logger.debug("Skipping a payload item that is not a file.");
-          continue;
-        }
-
-        const file = item.getAsFile();
-        logger.debug("File read from the payload item.", file);
-
-        if (!file) {
-          logger.debug("The payload item did not expose a file.");
-          continue;
-        }
-
-        if (!isAllowedFile(file)) {
-          logger.debug("Skipping an unsupported file type.");
-          continue;
-        }
-
-        files.push(file);
-      }
-    } catch (error) {
-      logger.error("Could not read the files from the paste or drop payload.", error);
-    }
-
-    logger.debug("Files collected from the payload.", files);
-    return files;
-  };
-
   // Browsers often include both the actual file and a private URL that other players cannot open.
   const filesExtracted = extractFilesFromEventData(eventData);
-  if (filesExtracted && filesExtracted.length) {
+  if (filesExtracted.length) {
     const filesToQueue = limitPayloadMedia(filesExtracted);
     if (filesToQueue.length < filesExtracted.length) {
       logger.debug("The payload carried more than one media; only the first one is queued.", {
@@ -468,12 +530,15 @@ export const processDropAndPasteImages = async (eventData, sidebar) => {
     return processFiles(filesToQueue, sidebar);
   }
 
-  const urls = extractUrlFromEventData(eventData);
-  if (urls?.length) {
-    for (const imageSrc of limitPayloadMedia(urls)) {
-      await addImageToQueue({ imageSrc, id: randomString() }, sidebar);
+  // A payload that also carries text belongs to the editor, which renders it natively.
+  if (isImageOnlyHtml(eventData)) {
+    const urls = extractUrlFromEventData(eventData);
+    if (urls?.length) {
+      for (const imageSrc of limitPayloadMedia(urls)) {
+        await addImageToQueue({ imageSrc, id: randomString() }, sidebar);
+      }
+      return;
     }
-    return;
   }
 
   logger.debug("The paste or drop payload carried no supported media.");

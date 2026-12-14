@@ -86,6 +86,16 @@ The lab proves the encoders and the fallback contract, but not the Foundry uploa
 
 Record the Foundry build, the browser client, and the observed sizes when the checks are completed.
 
+### Paste and drop on Foundry 14
+
+Foundry 14 uploads and inserts a pasted or dropped image on its own through the ProseMirror image plugin. Chat Media listens on `#chat-message` in the capture phase and claims the event when the payload carries a supported file or an image-only HTML fragment, so the media is queued once and the editor never inserts a second copy; a paste that also carries text stays with the editor. The private lab covers this path with the paste case of `media_upload_lab`, on build 14.371 with `dnd5e` 6.1.2.
+
+| Check                                          | Result                                                                                                                           |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Paste one PNG on `.editor-content.ProseMirror` | Event claimed (`defaultPrevented: true`), editor content empty, one preview, one `.chat-media-image` in the sent message         |
+| Same paste with the build before the change    | Event not claimed (`defaultPrevented: false`) and the editor inserted its own copy, which is the duplicate reported in the issue |
+| Drop a PNG and a WAV in one payload            | One preview and one media, because the second file of the payload is ignored                                                     |
+
 ### Share Media integration
 
 The optional hand-off to [Share Media](https://github.com/mech-tools/share-media) is covered by unit tests in `tests/chat-media.test.js`, which drive a mocked `game.modules` entry and assert the API call, the video settings forwarded, the player fallback, the inactive-module case, and the failing-call fallback.

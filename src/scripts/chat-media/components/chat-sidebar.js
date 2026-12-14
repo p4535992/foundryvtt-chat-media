@@ -3,7 +3,12 @@
  * @module
  */
 
-import { getImageQueue, processDropAndPasteImages, removeAllFromQueue } from "../processors/file-processor.js";
+import {
+  getImageQueue,
+  payloadCarriesMedia,
+  processDropAndPasteImages,
+  removeAllFromQueue,
+} from "../processors/file-processor.js";
 import { i18n } from "../utils/utils.js";
 import { logger } from "../../logger.js";
 import { getUploadingStates } from "./loader.js";
@@ -13,6 +18,24 @@ let hookIsHandlingTheMessage = false;
 let eventIsHandlingTheMessage = false;
 let processingDropOrPaste = false;
 let messageHookRegistered = false;
+
+/**
+ * Describe a queued media for its alternative text.
+ * @param {{imageSrc: string, name?: string}} imageProps
+ * @returns {string}
+ */
+const mediaAlt = (imageProps) => {
+  if (imageProps.name) return imageProps.name;
+
+  const fileName = (imageProps.imageSrc || "").split(/[?#]/u)[0].split("/").pop();
+  if (!fileName) return i18n("unableToLoadImage");
+
+  try {
+    return decodeURIComponent(fileName);
+  } catch {
+    return fileName;
+  }
+};
 
 /**
  * Render one queued image, video or audio preview for the outgoing message.
@@ -38,9 +61,7 @@ const imageTemplate = (imageProps) => {
   }
 
   return `<div class="chat-media-image">
-  <img data-src="${imageProps.imageSrc}" src="${imageProps.imageSrc}" alt="${
-    imageProps.name || i18n("unableToLoadImage")
-  }" /></div>`;
+  <img data-src="${imageProps.imageSrc}" src="${imageProps.imageSrc}" alt="${mediaAlt(imageProps)}" /></div>`;
 };
 
 /**
@@ -134,7 +155,9 @@ const pasteAndDropEventHandler = (sidebar) => async (event) => {
       return;
     }
 
-    if (event.type === "drop") {
+    // Foundry 14 uploads and inserts pasted and dropped images on its own. The event is
+    // claimed here, before the chat editor sees it, so the media is posted only once.
+    if (event.type === "drop" || payloadCarriesMedia(eventData)) {
       event.preventDefault();
       event.stopPropagation();
     }
@@ -167,16 +190,24 @@ export const initChatSidebar = (sidebar) => {
 
   chatMessage.addEventListener("keyup", emptyChatEventHandler(sidebar));
 
-  chatMessage.addEventListener("paste", (event) => {
-    logger.debug("Native paste event.", event);
-    void pasteAndDropEventHandler(sidebar)(event);
-  });
+  // Capture runs before the ProseMirror editor inside #chat-message handles the payload.
+  chatMessage.addEventListener(
+    "paste",
+    (event) => {
+      logger.debug("Native paste event.", event);
+      void pasteAndDropEventHandler(sidebar)(event);
+    },
+    { capture: true },
+  );
 
-  chatMessage.addEventListener("drop", (event) => {
-    logger.debug("Native drop event.", event);
-    event.preventDefault();
-    void pasteAndDropEventHandler(sidebar)(event);
-  });
+  chatMessage.addEventListener(
+    "drop",
+    (event) => {
+      logger.debug("Native drop event.", event);
+      void pasteAndDropEventHandler(sidebar)(event);
+    },
+    { capture: true },
+  );
 
   chatMessage.addEventListener("dragover", (event) => {
     event.preventDefault();

@@ -9,6 +9,9 @@
 ### Fixed
 
 - Pasting or dropping an image now uploads the file even when the clipboard also contains a private URL. For HTML images without a file, Chat Media tries to upload a copy and keeps the link if the download fails. Thanks to ChrisRosser for [#20](https://github.com/p4535992/foundryvtt-chat-media/pull/20).
+- Pasting or dropping an image no longer posts it twice on Foundry 14: the module claims the payload before the chat editor uploads and inserts its own copy, and a paste that also carries text keeps the editor content. Fixes [#21](https://github.com/p4535992/foundryvtt-chat-media/issues/21).
+- A media source that points to the same Foundry host is stored as a root-relative path, so every client resolves it against its own host instead of the uploader's address. Fixes [#11](https://github.com/p4535992/foundryvtt-chat-media/issues/11).
+- A chat media that cannot be loaded is reported in the browser console with its source, and the image in the message uses the file name, or the last segment of its URL, as alternative text instead of the generic "Unable to load image" label. References [#6](https://github.com/p4535992/foundryvtt-chat-media/issues/6).
 
 ## [14.1.0] - 2026-12-14
 

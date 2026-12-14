@@ -38,9 +38,9 @@ cvideo <URL TO VIDEO>
 
 ### Upload from the chat sidebar
 
-The upload button accepts multiple files. Pasting or dropping media queues only the first supported file. When the clipboard also contains an image URL, the file takes priority so other players can see the image without access to the original site.
+The upload button accepts multiple files. Pasting or dropping media queues only the first supported file. When the clipboard also contains an image URL, the file takes priority so other players can see the image without access to the original site. Foundry 14 uploads pasted and dropped images on its own, so Chat Media claims the event before the chat editor sees it and the media is posted once; a paste that also carries text stays with the editor, which renders it natively.
 
-If the pasted or dropped HTML contains only an image link, Chat Media tries to upload a copy when you have upload permission. Images already hosted on the Foundry server keep their existing paths. If the remote site blocks the download, the message keeps the original link and each player needs access to it.
+If the pasted or dropped HTML contains only an image link, Chat Media tries to upload a copy when you have upload permission. Images already hosted on the Foundry server keep their existing paths, rewritten as root-relative paths so every client resolves them against its own host. If the remote site blocks the download, the message keeps the original link and each player needs access to it.
 
 Every queued file is compressed in the browser before the upload: images are re-encoded to WebP with the alpha channel preserved, videos are transcoded to WebM through WebCodecs, and audio files are transcoded to Ogg Opus. Animated GIF/APNG files are re-encoded as loopable WebM videos by default, with their transparency flattened; the _Convert animated GIFs to WebM_ setting turns that off and uploads them unchanged. SVG vector graphics and formats the browser cannot decode are always uploaded unchanged. A file is always kept when compression fails or produces a bigger result. A media whose compressed result is still larger than the _Maximum upload size_ setting (5 MB by default, `0` disables the limit) is not uploaded and the client is warned; a file that the compression brings under the limit is uploaded with a notice.
 

@@ -36,7 +36,12 @@ export const initChatMessage = (html) => {
       new ImagePopoutClass(options).render({ force: true });
     };
 
-    images.forEach((img) => img.addEventListener("click", clickImageHandle));
+    images.forEach((img) => {
+      img.addEventListener("click", clickImageHandle);
+      img.addEventListener("error", () =>
+        logger.warn("A chat media image could not be loaded.", { src: img.dataset.src ?? img.src }),
+      );
+    });
   }
 
   const videos = html.querySelectorAll(".chat-media-image video");
@@ -152,6 +157,9 @@ export const initChatMessage = (html) => {
     videos.forEach((video) => {
       video.addEventListener("click", clickVideoHandle);
       video.addEventListener("dblclick", dblClickVideoHandle);
+      video.addEventListener("error", () =>
+        logger.warn("A chat media video could not be loaded.", { src: video.dataset.src ?? video.src }),
+      );
     });
   }
 };

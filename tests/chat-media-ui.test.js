@@ -259,7 +259,10 @@ function installImageDrop(t) {
   globalThis.DOMParser = class {
     parseFromString(html) {
       const images = Array.from(html.matchAll(/<img src="([^"]+)">/gu), ([, src]) => ({ src }));
-      return { querySelectorAll: () => images };
+      return {
+        body: { querySelector: () => images[0] ?? null, textContent: html.replace(/<img src="[^"]+">/gu, "") },
+        querySelectorAll: () => images,
+      };
     }
   };
   globalThis.document.createElement = (tag) => {
@@ -315,8 +318,9 @@ test("unreadable images keep their links and local or restricted sources are nev
     return new Response("<html>", { headers: { "Content-Type": "text/html" } });
   });
   assert.deepEqual(await drop(url), [url]);
+  // A source on this Foundry host is stored as a root-relative path so every client can resolve it.
   const local = "https://foundry.example/uploads/map.png";
-  assert.deepEqual(await drop(local), [local]);
+  assert.deepEqual(await drop(local), ["/uploads/map.png"]);
   assert.deepEqual(await drop("https://static.wikia.example/map.png"), []);
   globalThis.game.permissions.FILES_UPLOAD = [];
   assert.deepEqual(await drop(url), [url]);
