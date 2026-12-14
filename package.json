@@ -63,5 +63,8 @@
   },
   "lint-staged": {
     "*": "prettier --write --ignore-unknown"
+  },
+  "dependencies": {
+    "mediabunny": "1.66.7"
   }
 }

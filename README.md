@@ -38,7 +38,7 @@ cvideo <URL TO VIDEO>
 
 ### Upload from the chat sidebar
 
-The chat sidebar gains an upload button, a drag and drop area, and paste handling for image files. Images are optionally compressed in the browser before the upload.
+The chat sidebar gains an upload button, a drag and drop area, and paste handling for image files. Every queued file is compressed in the browser before the upload: images are re-encoded to WebP with the alpha channel preserved, and videos are transcoded to WebM through WebCodecs. Animated GIF/APNG files, SVG vector graphics and formats the browser cannot decode are uploaded unchanged, and a file is always kept when compression fails or produces a bigger result.
 
 ![usage](./wiki/example.gif)
 
@@ -101,7 +101,8 @@ src/
       ui.js                   Chat sidebar UI integration
       components/             chat-message, chat-resolver, chat-sidebar, loader, upload-area, upload-button
       processors/
-        file-processor.js     Paste, drop, upload, and compression pipeline
+        file-processor.js     Paste, drop, upload, and queue pipeline
+        media-optimizer.js    WebP and WebM compression with safe fallbacks
       share-media/
         media-popout.js       Media popout dialog
       lib/
@@ -109,7 +110,6 @@ src/
       utils/                  utils and jquery-wrappers
     lib/
       libwrapper-shim.js      Attributed optional fallback
-    browser-image-compression/  Attributed third-party image compression bundle
 
 build/                        Node.js development, build, and release scripts
 tests/                        Built-in Node test runner suites
@@ -203,7 +203,7 @@ To report a bug or request a feature, visit the project's [GitHub Issues page](h
 See **[Third-party notices](THIRD_PARTY_NOTICES.md)** for the upstream license references.
 
 - **[Chat Images](https://github.com/bmarian/chat-images)**: [MIT](https://github.com/bmarian/chat-images/blob/main/LICENSE)
-- **[Browser Image Compression](https://github.com/Donaldcwl/browser-image-compression)**: [MIT](https://github.com/Donaldcwl/browser-image-compression/blob/master/LICENSE)
+- **[Mediabunny](https://mediabunny.dev/)**: [MPL-2.0](https://github.com/Vanilagy/mediabunny/blob/main/LICENSE)
 
 ## Credits
 

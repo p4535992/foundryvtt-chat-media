@@ -4,9 +4,11 @@
 
 The module is an upgrade of Chat Images by bmarian, available under the MIT License. [Chat Images project](https://github.com/bmarian/chat-images) · [MIT license](https://github.com/bmarian/chat-images/blob/main/LICENSE)
 
-## browser-image-compression
+## Mediabunny
 
-The vendored `src/scripts/browser-image-compression/` bundle is distributed under the MIT License. Copyright © Donald Chan. [browser-image-compression project](https://github.com/Donaldcwl/browser-image-compression) · [MIT license](https://github.com/Donaldcwl/browser-image-compression/blob/master/LICENSE)
+Video compression uses the `mediabunny` package, distributed under the Mozilla Public License 2.0. Copyright © Vanilagy. [Mediabunny project](https://github.com/Vanilagy/mediabunny) · [MPL-2.0 license](https://github.com/Vanilagy/mediabunny/blob/main/LICENSE)
+
+The module consumes the published package unchanged; the MPL-2.0 source form of the library is the published `mediabunny` package itself.
 
 ## libWrapper compatibility shim (upstream reference)
 

@@ -38,7 +38,6 @@ export default [
       "coverage/**",
       ".test-tmp/**",
       "src/scripts/lib/libwrapper-shim.js",
-      "src/scripts/browser-image-compression/**",
     ],
   },
   js.configs.recommended,

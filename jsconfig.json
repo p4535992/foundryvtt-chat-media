@@ -17,13 +17,5 @@
     "skipLibCheck": true
   },
   "include": ["src/**/*.js", "build/**/*.js", "vite.config.js", "eslint.config.js", "tests/**/*.js"],
-  "exclude": [
-    "node_modules",
-    "dist",
-    "artifacts",
-    ".release-stage",
-    ".generated",
-    "tests/types/consumer.js",
-    "src/scripts/browser-image-compression"
-  ]
+  "exclude": ["node_modules", "dist", "artifacts", ".release-stage", ".generated", "tests/types/consumer.js"]
 }

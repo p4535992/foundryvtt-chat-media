@@ -15,6 +15,13 @@ import {
   removeAllFromQueue,
 } from "../src/scripts/chat-media/processors/file-processor.js";
 import MediaPopout from "../src/scripts/chat-media/share-media/media-popout.js";
+import {
+  getFileExtension,
+  optimizeMediaFile,
+  optimizeVideoToWebM,
+  replaceFileExtension,
+  selectMediaStrategy,
+} from "../src/scripts/chat-media/processors/media-optimizer.js";
 import { i18n, randomString, userCanUpload } from "../src/scripts/chat-media/utils/utils.js";
 import { MODULE_ID, MODULE_PATH } from "../src/scripts/constants.js";
 
@@ -304,4 +311,62 @@ test("upload permission checks follow the Foundry role list and warn once", (t) 
   assert.equal(warnings.length, 2);
 
   assert.equal(i18n("uploadPermissions"), `${MODULE_ID}.uploadPermissions`);
+});
+
+test("file extensions are read and replaced case-insensitively", () => {
+  assert.equal(getFileExtension("Map.Of.The.World.PNG"), ".png");
+  assert.equal(getFileExtension("clip.WEBM"), ".webm");
+  assert.equal(getFileExtension("no-extension"), "");
+  assert.equal(getFileExtension(undefined), "");
+
+  assert.equal(replaceFileExtension("Map.PNG", ".webp"), "Map.webp");
+  assert.equal(replaceFileExtension("clip.mp4", ".webm"), "clip.webm");
+  assert.equal(replaceFileExtension("no-extension", ".webp"), "no-extension.webp");
+  assert.equal(replaceFileExtension("", ".webp"), "media.webp");
+});
+
+test("queued media is routed to the WebP, WebM or passthrough strategy", () => {
+  for (const name of ["a.png", "a.jpg", "a.jpeg", "a.bmp", "a.avif", "a.webp"]) {
+    assert.equal(selectMediaStrategy({ name, type: "" }), "image", name);
+  }
+
+  for (const name of ["a.mp4", "a.m4v", "a.webm", "a.ogv"]) {
+    assert.equal(selectMediaStrategy({ name, type: "" }), "video", name);
+  }
+
+  for (const name of ["a.gif", "a.apng", "a.svg", "a.tiff"]) {
+    assert.equal(selectMediaStrategy({ name, type: "" }), "passthrough", name);
+  }
+
+  assert.equal(selectMediaStrategy({ name: "a.tif", type: "" }), "passthrough");
+  assert.equal(selectMediaStrategy({ name: "a.txt", type: "text/plain" }), "passthrough");
+  assert.equal(selectMediaStrategy({}), "passthrough");
+  assert.equal(selectMediaStrategy(undefined), "passthrough");
+});
+
+test("pasted blobs without an extension fall back to their MIME type", () => {
+  assert.equal(selectMediaStrategy({ name: "blob", type: "image/png" }), "image");
+  assert.equal(selectMediaStrategy({ name: "blob", type: "video/mp4" }), "video");
+  assert.equal(selectMediaStrategy({ name: "blob", type: "image/gif" }), "passthrough");
+  assert.equal(selectMediaStrategy({ name: "blob", type: "image/svg+xml" }), "passthrough");
+});
+
+test("compression failures keep the original file and never reject", async (t) => {
+  const warnings = [];
+  const originalWarn = console.warn;
+  console.warn = (...values) => warnings.push(values.join(" "));
+  t.after(() => {
+    console.warn = originalWarn;
+  });
+
+  const passthrough = { name: "anim.gif", size: 2048, type: "image/gif" };
+  assert.equal(await optimizeMediaFile(passthrough), passthrough);
+
+  const video = { name: "clip.mp4", size: 2048, type: "video/mp4" };
+  assert.equal(await optimizeVideoToWebM(video), video);
+  assert.ok(warnings.some((warning) => warning.includes("clip.mp4")));
+
+  // Without a browser decoder the image path fails and the original file survives.
+  const image = { name: "map.png", size: 2048, type: "image/png" };
+  assert.equal(await optimizeMediaFile(image), image);
 });

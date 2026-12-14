@@ -17,9 +17,6 @@ foundryconfig.json
 # Preserve the attributed third-party shim's layout during upstream comparison.
 src/scripts/lib/libwrapper-shim.js
 
-# Preserve the attributed third-party bundle under src/scripts/.
-src/scripts/browser-image-compression/
-
 # Keep the shared issue templates in their source format.
 .github/ISSUE_TEMPLATE/bug_report.md
 .github/ISSUE_TEMPLATE/feature_request.md

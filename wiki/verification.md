@@ -42,6 +42,19 @@ The player opened and closed the settings window, received the correct module st
 
 Repeat the [runtime smoke tests](runtime.md) and [adapter checks](socketlib-migration.md#runtime-validation) after changing the template in a derived module. The runtime result above covers the named scenarios on build 14.371.
 
+## Chat media compression (pending manual verification)
+
+The chat media upload pipeline compresses every queued file before `FilePicker.upload`: images are re-encoded to WebP through the native canvas encoder, and videos are transcoded to WebM through WebCodecs with `mediabunny`. Animated GIF/APNG files, SVG vector graphics and formats without a browser decoder are uploaded unchanged, and the original file is kept whenever compression fails or produces a bigger result.
+
+The automated checks cover the routing helpers and the fallback contract only, because the encoders need a browser. Complete these checks in a licensed Foundry world before recording a result:
+
+- Queue a PNG with transparency, a JPEG, and a WebP screenshot; confirm each stored file is `.webp`, smaller than the source, and still transparent where expected.
+- Queue an MP4 and a WebM clip; confirm each stored file is `.webm`, plays in the chat message, and keeps its audio when the source had audio.
+- Queue an animated GIF and an SVG; confirm both are stored with their original extension and unchanged bytes.
+- Queue a video with WebCodecs unavailable; confirm the upload still succeeds with the original file and a console warning.
+
+Record the Foundry build, the browser client, and the observed sizes when the checks are completed.
+
 ## Maintaining the verification record
 
 Keep release-specific test results separate from compatibility claims. Adding a dependency, integration, compendium, or permission-sensitive feature may require additional focused checks. Record the exact Foundry build and client roles used when completing runtime validation.

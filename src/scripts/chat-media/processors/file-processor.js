@@ -7,7 +7,7 @@
 
 import { ORIGIN_FOLDER, randomString, i18n, userCanUpload } from "../utils/utils.js";
 import { addClass, append, create, find, on, remove, removeClass } from "../utils/jquery-wrappers.js";
-import imageCompression from "../../browser-image-compression/browser-image-compression.mjs";
+import { getFileExtension, optimizeMediaFile } from "./media-optimizer.js";
 import { getUploadingStates } from "../components/loader.js";
 import { logger } from "../../logger.js";
 import { getMediaSetting } from "../settings.js";
@@ -147,39 +147,10 @@ const addEventToRemoveButton = (removeButton, saveValue, uploadArea) => {
 };
 
 const uploadFile = async (saveValue) => {
-  const generateFileName = (saveValue) => {
-    const { type, name, id } = saveValue;
-    let fileExtension = name?.substring(name.lastIndexOf("."), name.length);
-
-    if (!fileExtension) {
-      if (type?.startsWith("image/")) {
-        fileExtension = type.replace("image/", ".") || ".jpeg";
-      } else if (type?.startsWith("video/")) {
-        fileExtension = type.replace("video/", ".") || ".mp4";
-      } else {
-        throw new Error("Unsupported file type for upload");
-      }
-    }
-
-    return `${id}${fileExtension}`;
-  };
-
   try {
-    const newName = generateFileName(saveValue);
-    let fileToUpload;
-
-    // Only compress raster images (exclude GIFs and SVGs), upload videos, GIFs, and SVGs directly
-    if (saveValue.type?.startsWith("image/") && saveValue.type !== "image/gif" && saveValue.type !== "image/svg+xml") {
-      const compressedImage = await imageCompression(saveValue.file, {
-        maxSizeMB: 1.5,
-        useWebWorker: true,
-        alwaysKeepResolution: true,
-      });
-      fileToUpload = new File([compressedImage], newName, { type: saveValue.type });
-    } else {
-      // For videos, GIFs, SVGs, and other files, upload directly to preserve animation/quality/vector graphics
-      fileToUpload = new File([saveValue.file], newName, { type: saveValue.type });
-    }
+    const optimized = await optimizeMediaFile(saveValue.file);
+    const extension = getFileExtension(optimized.name) || (optimized.type?.startsWith("video/") ? ".mp4" : ".jpeg");
+    const fileToUpload = new File([optimized], `${saveValue.id}${extension}`, { type: optimized.type });
 
     const uploadLocation = getMediaSetting("uploadLocation");
 
@@ -193,6 +164,10 @@ const uploadFile = async (saveValue) => {
     );
 
     if (!fileLocation || !fileLocation.path) return saveValue.imageSrc;
+
+    // The preview and the chat message must describe the file that was actually stored.
+    saveValue.type = optimized.type;
+    saveValue.name = optimized.name;
     return fileLocation.path;
   } catch (e) {
     logger.error("Could not upload the media file.", e);

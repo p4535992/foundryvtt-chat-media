@@ -1,5 +1,21 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Compressed every media file queued for a chat message before the upload: images are re-encoded to WebP with the native canvas encoder, keeping the alpha channel, and videos are transcoded to WebM through WebCodecs through the `mediabunny` package.
+
+### Changed
+
+- Replaced the vendored `browser-image-compression` bundle with `src/scripts/chat-media/processors/media-optimizer.js`, which reduced `module.js` from 103.5 kB to 55.8 kB and loads the video toolkit only when a video is queued.
+- Uploaded animated GIF/APNG files, SVG vector graphics and formats without a browser decoder unchanged, and kept the original file whenever compression fails or produces a bigger result.
+- Named the uploaded file after the compressed result, so the preview and the chat message describe the extension and MIME type that were actually stored.
+
+### Removed
+
+- Removed the vendored `src/scripts/browser-image-compression/` bundle together with its ESLint, Prettier, TypeScript and TypeDoc exclusions.
+
 ## [14.0.1] - 2026-12-13
 
 ### Added
