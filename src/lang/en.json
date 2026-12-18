@@ -1,5 +1,5 @@
 {
-  "__MODULE_ID__": {
+  "chat-media": {
     "uploadButtonTitle": "Upload an image",
     "unableToLoadImage": "Unable to load image",
     "uploadPermissions": "You don't have upload privileges",

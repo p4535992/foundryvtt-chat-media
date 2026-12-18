@@ -1,5 +1,5 @@
 {
-  "__MODULE_ID__": {
+  "chat-media": {
     "uploadButtonTitle": "Enviar uma Imagem",
     "unableToLoadImage": "Não foi possível enviar a imagem",
     "uploadPermissions": "Você não tem privilégios de envio",

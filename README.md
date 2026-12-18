@@ -72,8 +72,8 @@ src/
   module.json                 Package metadata and module identity
   module.js                   Styles and lifecycle entry point
   lang/
-    en.json                   English strings under __MODULE_ID__
-    pt-BR.json                Portuguese (Brazil) strings under __MODULE_ID__
+    en.json                   English strings under chat-media
+    pt-BR.json                Portuguese (Brazil) strings under chat-media
   styles/
     module.scss               Sass styles with injected $module-id
   templates/
@@ -137,7 +137,6 @@ Generate declarations from the annotated JavaScript sources with `npm run types`
 | `npm run clean`                                                   | Clean managed build output while protecting live compendium data.    |
 | `npm run link`                                                    | Link the built module into the configured Foundry Data directory.    |
 | `npm run foundry -- --version 14`                                 | Launch a configured Foundry installation.                            |
-| `npm run rename-module -- --help`                                 | Show the identity-change options.                                    |
 | `npm run lint`                                                    | Check JavaScript and JSON/source conventions.                        |
 | `npm run format:check`                                            | Check formatting without changing files.                             |
 | `npm run format`                                                  | Format project text files.                                           |
