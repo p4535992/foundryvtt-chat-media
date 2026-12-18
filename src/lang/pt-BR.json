@@ -3,40 +3,40 @@
     "uploadButtonTitle": "Enviar uma Imagem",
     "unableToLoadImage": "Não foi possível enviar a imagem",
     "uploadPermissions": "Você não tem privilégios de envio",
-    "uploadLocation": "Local do Envio",
+    "uploadLocation": "Local de Envio",
     "uploadLocationHint": "Onde as imagens devem ser enviadas. Necessário reiniciar o mundo.",
     "uploadButton": "Botão de Envio",
     "uploadButtonHint": "Exibe o botão de envio. Necessário reiniciar o mundo.",
-    "videoAutoplay": "Reprodução Automática de Vídeo",
+    "videoAutoplay": "Auto-Reproduzir Vídeo",
     "videoAutoplayHint": "Reproduza vídeos automaticamente quando eles aparecerem no chat.",
     "videoLoop": "Loop de Vídeo",
-    "videoLoopHint": "Mantenha os vídeos em loop continuamente.",
+    "videoLoopHint": "Mantenha os vídeos em loop contínuo.",
     "videoMuted": "Vídeo Silenciado",
     "videoMutedHint": "Por padrão, os vídeos iniciam com o som desativado.",
     "videoControls": "Controles de Vídeo",
     "videoControlsHint": "Mostra os controles do player de vídeo.",
     "Settings": {
-      "ReportIssue": "Reportar um problema",
+      "ReportIssue": "Reportar um Problema",
       "Debug": {
-        "Name": "Ativar registro de depuração",
+        "Name": "Ativar Registro de Depuração",
         "Hint": "Grava mensagens adicionais do módulo no console deste navegador. A depuração global de hooks do Foundry não muda."
       },
       "Reset": {
-        "Name": "Restaurar padrões",
-        "Label": "Restaurar configurações padrão",
-        "Confirm": "Restaurar configurações",
+        "Name": "Restaurar Padrões",
+        "Label": "Restaurar Configurações ao Padrão",
+        "Confirm": "Restaurar Configurações",
         "Cancel": "Cancelar",
         "Prompt": "Restaurar as configurações visíveis deste módulo para os padrões? Configurações de mundo afetam todos. Configurações pessoais se aplicam ao seu usuário ou navegador. Salve outras edições pendentes antes de continuar."
       }
     },
     "Application": {
-      "Title": "Configurações do módulo",
+      "Title": "Configurações do Módulo",
       "Description": "Gerencie o diagnóstico deste módulo para o seu cliente atual.",
-      "DebugLabel": "Registro de depuração",
+      "DebugLabel": "Registro de Depuração",
       "Enabled": "Ativado",
       "Disabled": "Desativado",
-      "EnableDebug": "Ativar registro de depuração",
-      "DisableDebug": "Desativar registro de depuração",
+      "EnableDebug": "Ativar Registro de Depuração",
+      "DisableDebug": "Desativar Registro de Depuração",
       "Note": "Salvo para este cliente."
     },
     "Warnings": {
