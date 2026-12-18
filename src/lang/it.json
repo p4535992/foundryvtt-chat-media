@@ -1,5 +1,5 @@
 {
-  "__MODULE_ID__": {
+  "chat-media": {
     "uploadButtonTitle": "Carica un'immagine",
     "unableToLoadImage": "Impossibile caricare l'immagine",
     "uploadPermissions": "Non hai i permessi di caricamento",

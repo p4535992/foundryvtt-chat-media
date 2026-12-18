@@ -1,5 +1,5 @@
 {
-  "__MODULE_ID__": {
+  "chat-media": {
     "uploadButtonTitle": "Загрузить изображение",
     "unableToLoadImage": "Не удаётся загрузить изображение",
     "uploadPermissions": "У вас нет прав на загрузку файлов",
