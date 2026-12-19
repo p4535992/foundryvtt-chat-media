@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [14.1.1] - 2026-12-19
+
+### Fixed
+
+- Package only runtime files from `src/` and compiled packs. Keep the wiki, tests and repository documents out of the module ZIP.
+
 ## [14.1.0] - 2026-12-14
 
 ### Added

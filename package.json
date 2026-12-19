@@ -1,6 +1,6 @@
 {
   "name": "chat-media",
-  "version": "14.1.0",
+  "version": "14.1.1",
   "description": "Extends chat functionality with image and video support.",
   "private": true,
   "type": "module",
