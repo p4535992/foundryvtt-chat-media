@@ -1,12 +1,18 @@
 {
-  "__MODULE_ID__": {
+  "chat-media": {
     "uploadButtonTitle": "Enviar uma Imagem",
     "unableToLoadImage": "Não foi possível enviar a imagem",
     "uploadPermissions": "Você não tem privilégios de envio",
+    "uploadTooLarge": "{name} tem {size} e excede o limite de envio de {limit}, por isso não foi enviado.",
+    "uploadReduced": "{name} foi reduzido de {original} para {size}, ficando abaixo do limite de envio de {limit}.",
     "uploadLocation": "Local de Envio",
     "uploadLocationHint": "Onde as imagens devem ser enviadas. Necessário reiniciar o mundo.",
+    "maxUploadSize": "Tamanho Máximo de Envio (MB)",
+    "maxUploadSizeHint": "Se uma mídia ainda exceder esse limite após a compactação, ela não será enviada e o cliente receberá um aviso. Se a compactação reduzir o tamanho do arquivo para abaixo do limite, ele será enviado com uma notificação. Defina como 0 para desativar o limite.",
     "uploadButton": "Botão de Envio",
     "uploadButtonHint": "Exibe o botão de envio. Necessário reiniciar o mundo.",
+    "gifToVideo": "Converter GIFs Animados para WebM",
+    "gifToVideoHint": "Converte arquivos GIF e APNG animados em vídeos WebM, que geralmente são menores. A transparência é removida e o arquivo original é mantido caso a conversão falhe ou aumente seu tamanho.",
     "videoAutoplay": "Auto-Reproduzir Vídeo",
     "videoAutoplayHint": "Reproduza vídeos automaticamente quando eles aparecerem no chat.",
     "videoLoop": "Loop de Vídeo",
