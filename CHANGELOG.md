@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [14.1.2] - 2026-12-20
+
+### Changed
+
+- Updated the Brazilian Portuguese translation to clarify upload limits and GIF conversion, and revised labels for video playback and module settings.
+
 ## [14.1.1] - 2026-12-19
 
 ### Fixed
